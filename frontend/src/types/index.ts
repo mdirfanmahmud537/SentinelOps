@@ -1,0 +1,17 @@
+export type Role='owner'|'admin'|'engineer'|'viewer'
+export interface User{id:string;email:string;full_name:string;created_at?:string}
+export interface Workspace{id:string;name:string;role:Role;created_at?:string}
+export interface Paginated<T>{items:T[];total:number;page:number;page_size:number;pages:number}
+export interface Service{id:string;workspace_id:string;name:string;type:'website'|'api'|'tcp'|'dns';url?:string;host?:string;port?:number;interval_seconds:number;timeout_seconds:number;expected_status:number;check_ssl:boolean;is_public:boolean;allow_private?:boolean;status:'up'|'down'|'degraded'|'unknown';last_checked_at?:string;uptime_30d?:number;avg_response_ms?:number;created_at:string;method?:string}
+export interface Check{id:string;service_id:string;status:'up'|'down'|'degraded';status_code?:number;response_time_ms?:number;error?:string;dns_ms?:number;ssl_days_left?:number;checked_at:string}
+export interface Agent{id:string;workspace_id:string;name:string;hostname:string;os_info?:string;status:'online'|'offline'|'unknown';last_heartbeat_at?:string;created_at:string}
+export interface Incident{id:string;workspace_id:string;service_id?:string;agent_id?:string;title:string;description?:string;severity:'critical'|'high'|'medium'|'low'|'informational';status:'detected'|'acknowledged'|'investigating'|'resolved';detected_at:string;acknowledged_at?:string;resolved_at?:string;duration_seconds?:number;assigned_to?:string;root_cause?:string;resolution_notes?:string;created_by?:string}
+export interface AlertRule{id:string;name:string;metric:string;operator:'gt'|'lt';threshold:number;duration_seconds:number;severity:string;service_id?:string;enabled:boolean;cooldown_seconds:number}
+export interface NotificationItem{id:string;title:string;body?:string;severity:string;channel:string;read:boolean;created_at:string;incident_id?:string;service_id?:string}
+export interface Insight{id:string;service_id?:string;agent_id?:string;incident_id?:string;type:'anomaly'|'diagnosis'|'forecast';title:string;summary:string;observed:Record<string,unknown>;inferred_causes:string[];suggested_actions:string[];confidence:number;data_sufficient:boolean;model:string;created_at:string}
+export interface DashboardData{services_total:number;services_up:number;services_down:number;services_degraded:number;incidents_active:number;incidents_resolved_30d:number;uptime_30d_pct:number;avg_response_ms:number;hosts:{online:number;total:number;cpu_avg:number;memory_avg:number;disk_max:number};recent_alerts:NotificationItem[];recent_activity:unknown[];recent_incidents:Incident[]}
+export interface AuditLog{id:string;actor?:string;workspace_id?:string;action:string;resource?:string;details?:unknown;created_at:string}
+export interface Member{user_id:string;email:string;full_name:string;role:Role;joined_at:string}
+export interface StatusPage{id:string;slug:string;title:string;service_ids:string[]}
+export interface ApiKey{id:string;name:string;key?:string;masked?:string;scopes?:string[];created_at?:string}
+export interface RecoveryAction{id:string;label:string;description:string;risk:'low'|'medium'|'high'}
