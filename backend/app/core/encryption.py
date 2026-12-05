@@ -1,0 +1,29 @@
+import base64, hashlib, logging
+from cryptography.fernet import Fernet, InvalidToken
+from app.core.config import settings
+log = logging.getLogger(__name__)
+def _fernet():
+    key = settings.ENCRYPTION_KEY
+    if not key:
+        # dev fallback: deterministic key derived from SECRET_KEY (never for prod secrets rotation)
+        raw = hashlib.sha256(settings.SECRET_KEY.encode()).digest()
+        key = base64.urlsafe_b64encode(raw).decode()
+        log.warning("ENCRYPTION_KEY not set; using derived dev key")
+    return Fernet(key.encode() if isinstance(key, str) else key)
+def encrypt_str(v):
+    if v is None: return None
+    return _fernet().encrypt(v.encode()).decode()
+def decrypt_str(v):
+    if v is None: return None
+    try: return _fernet().decrypt(v.encode()).decode()
+    except Exception: return None
+def encrypt_dict(d):
+    if not d: return None
+    import json; return encrypt_str(json.dumps(d))
+def decrypt_dict(v):
+    if not v: return {}
+    import json
+    s = decrypt_str(v)
+    try: return json.loads(s) if s else {}
+    except Exception: return {}
+def hash_token(t): return hashlib.sha256(t.encode()).hexdigest()

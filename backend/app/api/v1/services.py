@@ -1,0 +1,108 @@
+import uuid
+from datetime import datetime, timezone, timedelta
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.orm import Session
+from sqlalchemy import or_
+from app.core.deps import member_ctx, require_role, audit, paginate
+from app.models import Service, HealthCheck, MetricRecord
+from app.schemas import ServiceIn, ServicePatch, iso
+from app.services.common import service_out, check_out
+from app.services.ssrf import validate_url, validate_host
+from app.core.encryption import encrypt_dict, encrypt_str
+from app.monitoring.checker import run_check
+router=APIRouter(prefix="/workspaces/{wid}/services", tags=["services"])
+def _get_service(db, wid, sid):
+    s=db.query(Service).filter_by(id=sid, workspace_id=wid).first()
+    if not s: raise HTTPException(404,"Service not found")
+    return s
+def _validate_create(data, role):
+    if data.type not in ("website","api","tcp","dns"): raise HTTPException(400,"Invalid type")
+    if getattr(data, "allow_private", False) and role not in ("admin","owner"):
+        raise HTTPException(403,"allow_private requires admin+")
+    ap = bool(getattr(data, "allow_private", False))
+    if data.type in ("website","api"):
+        if not data.url: raise HTTPException(400,"url required")
+        validate_url(data.url, ap)
+    if data.type in ("tcp","dns"):
+        if not data.host: raise HTTPException(400,"host required")
+        validate_host(data.host, ap)
+    if data.method and data.method.upper() in ("POST","PUT","PATCH","DELETE"):
+        if data.type!="api": raise HTTPException(400,"Write methods only for api services")
+        if not data.allow_write_methods: raise HTTPException(400,"allow_write_methods=true required for destructive methods")
+        if role not in ("admin","owner"): raise HTTPException(403,"Destructive methods require admin+")
+    if data.method and data.method.upper() not in ("GET","HEAD","POST","PUT","PATCH"): raise HTTPException(400,"Invalid method")
+@router.get("")
+def list_services(wid: uuid.UUID, type: str=Query(None), status: str=Query(None), search: str=Query(None), page: int=1, page_size: int=20, ctx=Depends(member_ctx)):
+    user,m,db=ctx; q=db.query(Service).filter_by(workspace_id=wid)
+    if type: q=q.filter_by(type=type)
+    if status: q=q.filter_by(status=status)
+    if search: q=q.filter(Service.name.ilike(f"%{search}%"))
+    q=q.order_by(Service.created_at.desc())
+    r=paginate(q, page, page_size); r["items"]=[service_out(s) for s in r["items"]]; return r
+@router.post("", status_code=201)
+def create_service(wid: uuid.UUID, data: ServiceIn, ctx=Depends(require_role("engineer"))):
+    user,m,db=ctx; _validate_create(data, m.role)
+    s=Service(workspace_id=wid, name=data.name, type=data.type, url=data.url, host=data.host, port=data.port, method=(data.method or "GET").upper(), interval_seconds=data.interval_seconds, timeout_seconds=data.timeout_seconds, expected_status=data.expected_status, headers_enc=encrypt_dict(data.headers), auth_header_enc=encrypt_str(data.auth_header) if data.auth_header else None, allow_write_methods=data.allow_write_methods, expected_json_path=data.expected_json_path, expected_json_value=data.expected_json_value, check_ssl=data.check_ssl, is_public=data.is_public, allow_private=data.allow_private)
+    db.add(s); audit(db, wid, user.id, "service.create", str(s.id), {"name":data.name}); db.commit(); db.refresh(s); return service_out(s)
+@router.get("/{sid}")
+def get_service(wid: uuid.UUID, sid: uuid.UUID, ctx=Depends(member_ctx)):
+    user,m,db=ctx; return service_out(_get_service(db, wid, sid))
+@router.patch("/{sid}")
+def patch_service(wid: uuid.UUID, sid: uuid.UUID, data: ServicePatch, ctx=Depends(require_role("engineer"))):
+    user,m,db=ctx; s=_get_service(db, wid, sid)
+    upd=data.model_dump(exclude_unset=True)
+    if upd.get("allow_private") is True and m.role not in ("admin","owner"):
+        raise HTTPException(403,"allow_private requires admin+")
+    eff_private = upd.get("allow_private", s.allow_private)
+    if "url" in upd and upd["url"]: validate_url(upd["url"], bool(eff_private))
+    if "host" in upd and upd["host"]: validate_host(upd["host"], bool(eff_private))
+    if "headers" in upd: s.headers_enc=encrypt_dict(upd.pop("headers"))
+    if "auth_header" in upd: s.auth_header_enc=encrypt_str(upd.pop("auth_header")) if upd["auth_header"] else None
+    for k,v in upd.items():
+        if hasattr(s,k): setattr(s,k,v)
+    audit(db, wid, user.id, "service.update", str(sid), upd); db.commit(); db.refresh(s); return service_out(s)
+@router.delete("/{sid}")
+def delete_service(wid: uuid.UUID, sid: uuid.UUID, ctx=Depends(require_role("admin"))):
+    user,m,db=ctx; s=_get_service(db, wid, sid); db.delete(s); audit(db, wid, user.id, "service.delete", str(sid)); db.commit(); return {"ok": True}
+@router.post("/{sid}/check")
+def manual_check(wid: uuid.UUID, sid: uuid.UUID, ctx=Depends(require_role("engineer"))):
+    user,m,db=ctx; s=_get_service(db, wid, sid); chk=run_check(db, s); audit(db, wid, user.id, "service.check", str(sid)); db.commit(); return check_out(chk)
+@router.get("/{sid}/checks")
+def list_checks(wid: uuid.UUID, sid: uuid.UUID, from_: str=Query(None, alias="from"), to: str=Query(None), page: int=1, page_size: int=20, ctx=Depends(member_ctx)):
+    user,m,db=ctx; _get_service(db, wid, sid)
+    q=db.query(HealthCheck).filter_by(service_id=sid).order_by(HealthCheck.checked_at.desc())
+    if from_:
+        try: q=q.filter(HealthCheck.checked_at>=datetime.fromisoformat(from_.replace("Z","+00:00")))
+        except Exception: pass
+    if to:
+        try: q=q.filter(HealthCheck.checked_at<=datetime.fromisoformat(to.replace("Z","+00:00")))
+        except Exception: pass
+    r=paginate(q, page, page_size); r["items"]=[check_out(c) for c in r["items"]]; return r
+@router.get("/{sid}/metrics")
+def metrics(wid: uuid.UUID, sid: uuid.UUID, range: str=Query("24h"), ctx=Depends(member_ctx)):
+    user,m,db=ctx; _get_service(db, wid, sid)
+    days={"24h":1,"7d":7,"30d":30}.get(range,1)
+    since=datetime.now(timezone.utc)-timedelta(days=days)
+    checks=db.query(HealthCheck).filter(HealthCheck.service_id==sid, HealthCheck.checked_at>=since).order_by(HealthCheck.checked_at).all()
+    points=[{"t":iso(c.checked_at),"response_time_ms":c.response_time_ms,"up":1 if c.status=="up" else 0} for c in checks]
+    total=len(checks); failed=sum(1 for c in checks if c.status!="up")
+    vals=[c.response_time_ms for c in checks if c.response_time_ms is not None]
+    avg=sum(vals)/len(vals) if vals else None
+    p95=None
+    if vals:
+        s=sorted(vals); p95=s[int(0.95*(len(s)-1))]
+    uptime=(total-failed)/total*100 if total else None
+    return {"points":points,"uptime_pct":uptime,"avg_ms":avg,"p95_ms":p95,"checks_total":total,"checks_failed":failed}
+@router.get("/{sid}/uptime")
+def uptime(wid: uuid.UUID, sid: uuid.UUID, days: int=30, ctx=Depends(member_ctx)):
+    user,m,db=ctx; _get_service(db, wid, sid)
+    since=datetime.now(timezone.utc)-timedelta(days=days)
+    checks=db.query(HealthCheck).filter(HealthCheck.service_id==sid, HealthCheck.checked_at>=since).all()
+    by={}
+    for c in checks:
+        d=c.checked_at.date().isoformat(); by.setdefault(d, [0,0]); by[d][0]+=1; by[d][1]+= (1 if c.status!="up" else 0)
+    out=[]
+    for i in range(days):
+        d=(datetime.now(timezone.utc)-timedelta(days=days-1-i)).date().isoformat()
+        tot,fail=by.get(d,[0,0]); out.append({"date":d,"uptime_pct":((tot-fail)/tot*100 if tot else None),"checks":tot,"failed":fail})
+    return {"days":out}
