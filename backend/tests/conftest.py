@@ -1,12 +1,22 @@
 import os
 import sys
 
-with open("/home/hatch/workspace/sentinelops/.dbpass.local") as _f:
-    _dbpass = _f.read().strip()
-os.environ["DATABASE_URL"]="postgresql+psycopg://sentinelops:"+_dbpass+"@localhost:5432/sentinelops_test"
-os.environ["SECRET_KEY"]="test-secret"
-os.environ["ENCRYPTION_KEY"]=""
-os.environ["TESTING"]="true"
+# DATABASE_URL: prefer the environment (CI sets it in the workflow). Only
+# fall back to the local dev password file when it is not set, resolving the
+# file relative to the repo root so the suite runs on any machine.
+if "DATABASE_URL" not in os.environ:
+    _root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    _pass_file = os.path.join(_root, ".dbpass.local")
+    _dbpass = "sentinelops_test"
+    if os.path.exists(_pass_file):
+        with open(_pass_file) as _f:
+            _dbpass = _f.read().strip()
+    os.environ["DATABASE_URL"] = (
+        "postgresql+psycopg://sentinelops:" + _dbpass + "@localhost:5432/sentinelops_test"
+    )
+os.environ.setdefault("SECRET_KEY", "test-secret")
+os.environ.setdefault("ENCRYPTION_KEY", "")
+os.environ["TESTING"] = "true"
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import pytest
 from app.db import Base, get_db
