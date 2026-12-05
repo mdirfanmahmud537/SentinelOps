@@ -52,14 +52,26 @@ def get_cpu_temp_c() -> float | None:
     if not temps:
         return None
     # Prefer a sensor literally named for the CPU; otherwise take the first
-    # reading with a plausible current temperature.
+    # reading with a plausible current temperature. Some virtual sensors
+    # report -273.15 (absolute zero) as a "no reading" placeholder — that is
+    # not a real temperature and must never leak into the payload.
+    def _plausible(entries) -> float | None:
+        for entry in entries:
+            value = float(entry.current)
+            if -40.0 <= value <= 150.0:
+                return value
+        return None
+
     for preferred in ("coretemp", "cpu_thermal", "k10temp", "zenpower"):
         entries = temps.get(preferred)
         if entries:
-            return float(entries[0].current)
+            value = _plausible(entries)
+            if value is not None:
+                return value
     for entries in temps.values():
-        if entries:
-            return float(entries[0].current)
+        value = _plausible(entries)
+        if value is not None:
+            return value
     return None
 
 
