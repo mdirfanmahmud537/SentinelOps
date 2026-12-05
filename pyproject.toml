@@ -1,0 +1,10 @@
+# SentinelOps — ruff configuration.
+# CI runs `ruff check backend/` (plus agent/ and demo/ locally) on the
+# built-in default rule set. B008 is ignored because the 126 hits are all
+# FastAPI `Depends(...)` / `require_role(...)` calls in route defaults —
+# the standard FastAPI idiom, not a real problem.
+[tool.ruff.lint]
+# B008 is ignored because the 126 hits are all FastAPI `Depends(...)` /
+# `require_role(...)` calls in route defaults — the standard FastAPI
+# idiom, not a real problem.
+ignore = ["B008"]

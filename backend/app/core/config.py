@@ -1,6 +1,7 @@
-import os
-from pydantic_settings import BaseSettings
 from functools import lru_cache
+
+from pydantic_settings import BaseSettings
+
 
 class Settings(BaseSettings):
     DATABASE_URL: str = "postgresql+psycopg://sentinelops:password@localhost:5432/sentinelops"

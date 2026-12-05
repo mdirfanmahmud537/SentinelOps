@@ -1,4 +1,6 @@
-from tests.conftest import register, auth_headers
+from tests.conftest import auth_headers, register
+
+
 def test_register_login_refresh_logout(client):
     d=register(client, email="auth1@test.com")
     assert d["access_token"] and d["refresh_token"] and d["workspace"]["id"]

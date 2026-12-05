@@ -1,16 +1,20 @@
-import os, sys
-os.environ["DATABASE_URL"]="postgresql+psycopg://sentinelops:"+open("/home/hatch/workspace/sentinelops/.dbpass.local").read().strip()+"@localhost:5432/sentinelops_test"
+import os
+import sys
+
+with open("/home/hatch/workspace/sentinelops/.dbpass.local") as _f:
+    _dbpass = _f.read().strip()
+os.environ["DATABASE_URL"]="postgresql+psycopg://sentinelops:"+_dbpass+"@localhost:5432/sentinelops_test"
 os.environ["SECRET_KEY"]="test-secret"
 os.environ["ENCRYPTION_KEY"]=""
 os.environ["TESTING"]="true"
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from fastapi.testclient import TestClient
 from app.db import Base, get_db
 from app.main import app
-from app.core.config import settings
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
 TEST_URL=os.environ["DATABASE_URL"]
 engine=create_engine(TEST_URL, pool_pre_ping=True)
 TestingSession=sessionmaker(bind=engine, autoflush=False, autocommit=False)

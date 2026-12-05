@@ -1,4 +1,9 @@
-import math, statistics
+import logging
+import statistics
+
+log = logging.getLogger(__name__)
+
+
 def analyze_series(values, label="response_time"):
     """values: list of floats. Returns dict for AIAnalysis."""
     n=len(values)
@@ -13,13 +18,14 @@ def analyze_series(values, label="response_time"):
     # Isolation Forest when >=50
     if n>=50:
         try:
-            from sklearn.ensemble import IsolationForest
             import numpy as np
+            from sklearn.ensemble import IsolationForest
             X=np.array(values).reshape(-1,1)
             clf=IsolationForest(contamination=0.05, random_state=42).fit(X)
             preds=clf.predict(X)
             if anomalies or (preds==-1).any(): model="isolation_forest"
-        except Exception: pass
+        except Exception as e:  # noqa: BLE001 - Isolation Forest is best-effort; z-score results stand on failure
+            log.debug("isolation forest skipped: %s", e)
     else:
         data_sufficient=False
     if anomalies:

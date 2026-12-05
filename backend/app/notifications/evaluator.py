@@ -1,8 +1,11 @@
-from datetime import datetime, timezone, timedelta
+from datetime import UTC, datetime
+
 from app.models import AlertRule, Notification
+
+
 def evaluate_alerts(db, service, res):
     rules=db.query(AlertRule).filter_by(workspace_id=service.workspace_id, enabled=True).all()
-    now=datetime.now(timezone.utc)
+    now=datetime.now(UTC)
     for r in rules:
         if r.service_id and str(r.service_id)!=str(service.id): continue
         triggered=False; value=None

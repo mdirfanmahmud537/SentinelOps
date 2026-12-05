@@ -1,6 +1,9 @@
-import logging, smtplib
+import logging
+import smtplib
 from email.message import EmailMessage
+
 from app.core.config import settings
+
 log=logging.getLogger(__name__)
 def send_email(to, subject, body):
     if not settings.SMTP_HOST:
@@ -11,11 +14,13 @@ def send_email(to, subject, body):
         with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=10) as s:
             if settings.SMTP_USER:
                 try: s.starttls()
-                except Exception: pass
+                except smtplib.SMTPException:
+                    # Server without STARTTLS: continue without TLS (login still applies).
+                    log.debug("STARTTLS not supported; continuing without TLS")
                 s.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
             s.send_message(msg)
         return True
-    except Exception as e:
+    except (smtplib.SMTPException, OSError) as e:
         log.warning("SMTP send failed: %s", e); return False
 def send_token_email(to, kind, token):
     # Dev fallback: log token (never in API response)

@@ -1,6 +1,12 @@
-import base64, hashlib, logging
+import base64
+import hashlib
+import json
+import logging
+
 from cryptography.fernet import Fernet, InvalidToken
+
 from app.core.config import settings
+
 log = logging.getLogger(__name__)
 def _fernet():
     key = settings.ENCRYPTION_KEY
@@ -16,14 +22,13 @@ def encrypt_str(v):
 def decrypt_str(v):
     if v is None: return None
     try: return _fernet().decrypt(v.encode()).decode()
-    except Exception: return None
+    except (InvalidToken, ValueError, TypeError): return None
 def encrypt_dict(d):
     if not d: return None
-    import json; return encrypt_str(json.dumps(d))
+    return encrypt_str(json.dumps(d))
 def decrypt_dict(v):
     if not v: return {}
-    import json
     s = decrypt_str(v)
     try: return json.loads(s) if s else {}
-    except Exception: return {}
+    except ValueError: return {}
 def hash_token(t): return hashlib.sha256(t.encode()).hexdigest()

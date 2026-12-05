@@ -5,10 +5,9 @@ and the tests assert the agent's behaviour at each step.
 """
 
 import httpx
-
 from collectors.system import collect_metrics
-from main import BACKOFF_MAX_SECONDS, compute_backoff, run_once, send_heartbeat
 from config.settings import AgentSettings
+from main import BACKOFF_MAX_SECONDS, compute_backoff, run_once, send_heartbeat
 
 
 def test_backoff_doubles_and_caps_at_five_minutes():

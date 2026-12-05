@@ -1,11 +1,25 @@
 import uuid
-from datetime import datetime, timezone
-from sqlalchemy import Column, String, Boolean, Integer, Float, DateTime, Text, ForeignKey, JSON, UniqueConstraint
+from datetime import UTC, datetime
+
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Column,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import relationship
+
 from app.db import Base
+
+
 def _uuid(): return uuid.uuid4()
-def _now(): return datetime.now(timezone.utc)
+def _now(): return datetime.now(UTC)
 class User(Base):
     __tablename__="users"
     id=Column(UUID(as_uuid=True), primary_key=True, default=_uuid)

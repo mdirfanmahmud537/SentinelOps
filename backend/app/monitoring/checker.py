@@ -1,25 +1,34 @@
-import socket, ssl, time, json
-from datetime import datetime, timezone
-from urllib.parse import urlparse, urljoin
-import httpx
-from app.models import HealthCheck, MetricRecord
-from app.services.ssrf import validate_url
-from app.incidents.engine import create_incident_if_needed, auto_resolve
-from app.core.broadcast import broadcaster
-from app.services.common import check_out, service_out
-from app.core.config import settings
+import json
+import logging
+import socket
+import ssl
+import time
+from datetime import UTC, datetime
+from urllib.parse import urljoin, urlparse
 
-def _now(): return datetime.now(timezone.utc)
+import httpx
+from fastapi import HTTPException
+
+from app.core.broadcast import broadcaster
+from app.core.config import settings
+from app.incidents.engine import auto_resolve, create_incident_if_needed
+from app.models import HealthCheck, MetricRecord
+from app.services.common import check_out, service_out
+from app.services.ssrf import validate_url
+
+log = logging.getLogger(__name__)
+
+
+def _now(): return datetime.now(UTC)
 
 def _ssl_days(host, port=443):
     try:
         ctx=ssl.create_default_context()
-        with socket.create_connection((host, port), timeout=5) as s:
-            with ctx.wrap_socket(s, server_hostname=host) as ss:
-                cert=ss.getpeercert()
-                exp=datetime.strptime(cert["notAfter"], "%b %d %H:%M:%S %Y %Z").replace(tzinfo=timezone.utc)
-                return max(0, (exp-_now()).days)
-    except Exception: return None
+        with socket.create_connection((host, port), timeout=5) as s, ctx.wrap_socket(s, server_hostname=host) as ss:
+            cert=ss.getpeercert()
+            exp=datetime.strptime(cert["notAfter"], "%b %d %H:%M:%S %Y %Z").replace(tzinfo=UTC)
+            return max(0, (exp-_now()).days)
+    except (OSError, ValueError): return None
 
 def _http_check(service):
     url=service.url; timeout=min(service.timeout_seconds or 10, 30)
@@ -36,9 +45,9 @@ def _http_check(service):
         host=urlparse(url).hostname
         t0=time.time()
         try: socket.getaddrinfo(host, None)
-        except Exception: pass
+        except OSError: pass
         dns_ms=(time.time()-t0)*1000
-    except Exception: pass
+    except (OSError, ValueError): pass
     current=url; status_code=None; body=b""; err=None
     for hop in range(4):
         try:
@@ -49,10 +58,10 @@ def _http_check(service):
                 loc=urljoin(current, r.headers["location"])
                 # re-validate redirect target (SSRF) with the service's own flag
                 try: validate_url(loc, bool(getattr(service, "allow_private", False)))
-                except Exception as e: err=f"Redirect to blocked URL: {e}"; status_code=None; break
+                except HTTPException as e: err=f"Redirect to blocked URL: {e}"; status_code=None; break
                 current=loc; continue
             break
-        except Exception as e:
+        except httpx.HTTPError as e:
             err=str(e); break
     elapsed=(time.time()-start)*1000
     ssl_days=None
@@ -74,7 +83,7 @@ def _http_check(service):
                 else: cur=None; break
             if service.expected_json_value is not None and str(cur)!=service.expected_json_value:
                 status="degraded"; err=f"JSON path {service.expected_json_path}={cur!r} != expected {service.expected_json_value}"
-        except Exception as e:
+        except (ValueError, TypeError) as e:
             status="degraded"; err=f"JSON validation failed: {e}"
     if ssl_days is not None and ssl_days<14 and status=="up":
         status="degraded"; err=f"SSL expires in {ssl_days} days"
@@ -85,7 +94,7 @@ def _tcp_check(service):
     try:
         with socket.create_connection((service.host, service.port or 80), timeout=min(service.timeout_seconds or 10,30)):
             return {"status":"up","status_code":None,"response_time_ms":(time.time()-start)*1000,"error":None,"dns_ms":None,"ssl_days_left":None}
-    except Exception as e:
+    except OSError as e:
         return {"status":"down","status_code":None,"response_time_ms":(time.time()-start)*1000,"error":str(e),"dns_ms":None,"ssl_days_left":None}
 
 def _dns_check(service):
@@ -93,7 +102,7 @@ def _dns_check(service):
     try:
         t0=time.time(); socket.getaddrinfo(service.host, None); dns=(time.time()-t0)*1000
         return {"status":"up","status_code":None,"response_time_ms":(time.time()-start)*1000,"error":None,"dns_ms":dns,"ssl_days_left":None}
-    except Exception as e:
+    except OSError as e:
         return {"status":"down","status_code":None,"response_time_ms":(time.time()-start)*1000,"error":str(e),"dns_ms":None,"ssl_days_left":None}
 
 def run_check(db, service):
@@ -117,7 +126,8 @@ def run_check(db, service):
     try:
         from app.notifications.evaluator import evaluate_alerts
         evaluate_alerts(db, service, res)
-    except Exception: pass
+    except Exception as e:  # noqa: BLE001 - alert evaluation must never break a health check
+        log.warning("alert evaluation failed: %s", e)
     db.commit(); db.refresh(chk); db.refresh(service)
     broadcaster.publish(service.workspace_id, "service_status", service_out(service))
     broadcaster.publish(service.workspace_id, "metric", {"service_id":str(service.id), "check":check_out(chk)})

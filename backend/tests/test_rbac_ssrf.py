@@ -1,5 +1,8 @@
 import uuid
-from tests.conftest import register, auth_headers
+
+from tests.conftest import auth_headers, register
+
+
 def _viewer_workspace(client):
     # owner creates workspace, invites viewer via direct DB? Use API: owner creates second ws, then invite flow needs token; simpler: register viewer, owner invites via API
     owner=register(client, email="owner@test.com", name="Owner")
@@ -12,11 +15,11 @@ def _viewer_workspace(client):
     assert r2.status_code==200, r2.text
     return owner, viewer, wid
 def test_viewer_cannot_create_service(client):
-    owner, viewer, wid=_viewer_workspace(client)
+    _owner, viewer, wid=_viewer_workspace(client)
     r=client.post(f"/api/v1/workspaces/{wid}/services", json={"name":"x","type":"website","url":"https://example.com"}, headers=auth_headers(viewer["access_token"]))
     assert r.status_code==403, r.text
 def test_cross_workspace_403(client):
-    owner, viewer, wid=_viewer_workspace(client)
+    _owner, _viewer, wid=_viewer_workspace(client)
     other=register(client, email="other@test.com", name="Other")
     r=client.get(f"/api/v1/workspaces/{wid}/services", headers=auth_headers(other["access_token"]))
     assert r.status_code==403
@@ -27,9 +30,10 @@ def test_ssrf_private_ip_rejected(client, user1, ws1):
         assert r.status_code in (400,422), (url, r.status_code, r.text)
 def test_ssrf_redirect_rejected(client, user1, ws1, db):
     # checker redirect validation: create service directly in DB pointing at local redirect server, then manual check should mark down with redirect error
-    from app.models import Service
     import threading
     from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    from app.models import Service
     class H(BaseHTTPRequestHandler):
         def do_GET(self):
             self.send_response(302); self.send_header("Location","http://127.0.0.1/secret"); self.end_headers()
@@ -53,7 +57,7 @@ def test_allow_private_owner_can_monitor_localhost(client, user1, ws1):
     assert r.json()["allow_private"] is True
 
 def test_allow_private_engineer_forbidden(client, user1, ws1):
-    owner, viewer, wid = _viewer_workspace(client)
+    owner, _viewer, wid = _viewer_workspace(client)
     # invite an engineer the same way, then try allow_private
     eng = register(client, email="eng@test.com", name="Eng")
     r = client.post(f"/api/v1/workspaces/{wid}/invites", json={"email": "eng@test.com", "role": "engineer"},
@@ -79,9 +83,10 @@ def test_allow_private_still_blocks_metadata_ip(client, user1, ws1):
 
 def test_allow_private_local_check_succeeds(client, user1, ws1, db):
     # service with allow_private pointing at a real local HTTP server returns up
-    from app.models import Service
     import threading
     from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    from app.models import Service
     class H(BaseHTTPRequestHandler):
         def do_GET(self):
             self.send_response(200); self.end_headers(); self.wfile.write(b"ok")

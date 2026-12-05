@@ -1,5 +1,7 @@
-import socket, ipaddress
+import ipaddress
+import socket
 from urllib.parse import urlparse
+
 from fastapi import HTTPException
 
 # Cloud metadata endpoint: never reachable, even for explicitly-allowed private targets.
@@ -7,7 +9,7 @@ METADATA_IP = "169.254.169.254"
 
 def _check_ip(ip_str, allow_private=False):
     try: ip=ipaddress.ip_address(ip_str)
-    except Exception: raise HTTPException(400, f"Invalid IP: {ip_str}")
+    except ValueError: raise HTTPException(400, f"Invalid IP: {ip_str}")
     if str(ip) == METADATA_IP:
         raise HTTPException(400, "Metadata IP blocked")
     if allow_private:
@@ -28,10 +30,10 @@ def validate_url(url, allow_private=False):
     if not p.hostname: raise HTTPException(400, "URL must have a host")
     host=p.hostname.lower()
     if host in ("localhost",) and not allow_private: raise HTTPException(400, "localhost blocked")
-    try: ip=ipaddress.ip_address(host)
+    try: ipaddress.ip_address(host)
     except ValueError:
         try: infos=socket.getaddrinfo(host, None)
-        except Exception: raise HTTPException(400, "Host does not resolve")
+        except OSError: raise HTTPException(400, "Host does not resolve")
         if not infos: raise HTTPException(400, "Host does not resolve")
         for info in infos:
             _check_ip(info[4][0], allow_private)
@@ -42,8 +44,8 @@ def validate_url(url, allow_private=False):
 def validate_host(host, allow_private=False):
     if not host: raise HTTPException(400, "host required")
     try:
-        ip=ipaddress.ip_address(host); _check_ip(host, allow_private); return
+        ipaddress.ip_address(host); _check_ip(host, allow_private); return
     except ValueError: pass
     try: infos=socket.getaddrinfo(host, None)
-    except Exception: raise HTTPException(400, "Host does not resolve")
+    except OSError: raise HTTPException(400, "Host does not resolve")
     for info in infos: _check_ip(info[4][0], allow_private)

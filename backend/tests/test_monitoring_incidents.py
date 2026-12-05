@@ -1,6 +1,10 @@
-import uuid, threading
+import threading
+import uuid
 from http.server import BaseHTTPRequestHandler, HTTPServer
+
 from tests.conftest import auth_headers
+
+
 def _server(handler):
     srv=HTTPServer(("127.0.0.1",0), handler); threading.Thread(target=srv.serve_forever, daemon=True).start(); return srv
 class OK(BaseHTTPRequestHandler):

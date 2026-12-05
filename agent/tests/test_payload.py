@@ -11,7 +11,6 @@ uptime_seconds, load_avg?, cpu_temp_c?} sent to POST /agents/ingest with
 import json
 
 import httpx
-
 from collectors.system import collect_metrics
 from config.settings import load_settings
 from main import ingest_url, send_heartbeat

@@ -1,5 +1,9 @@
-import uuid, time
+import time
+import uuid
+
 from tests.conftest import auth_headers
+
+
 def test_agent_ingest(client, user1, ws1):
     wid=ws1["id"]
     r=client.post(f"/api/v1/workspaces/{wid}/agents", json={"name":"host1"}, headers=auth_headers(user1["access_token"]))
@@ -15,8 +19,8 @@ def test_agent_ingest(client, user1, ws1):
     r2=client.get(f"/api/v1/workspaces/{wid}/agents/{aid}/metrics", headers=auth_headers(user1["access_token"]))
     assert r2.status_code==200 and len(r2.json()["points"])>=1
 def test_ai_zscore_and_insufficient(client, user1, ws1, db):
-    from app.models import Service, HealthCheck
     from app.ai_engine.engine import analyze_series
+    from app.models import HealthCheck, Service
     # spike flagged
     vals=[100.0]*20+[5000.0]
     res=analyze_series(vals)

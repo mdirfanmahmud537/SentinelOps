@@ -1,11 +1,17 @@
-import bcrypt, jwt, secrets
-from datetime import datetime, timedelta, timezone
+import secrets
+from datetime import UTC, datetime, timedelta
+
+import bcrypt
+import jwt
+
 from app.core.config import settings
+
+
 def hash_password(p): return bcrypt.hashpw(p.encode(), bcrypt.gensalt()).decode()
 def verify_password(p, h):
     try: return bcrypt.checkpw(p.encode(), h.encode())
-    except Exception: return False
-def _now(): return datetime.now(timezone.utc)
+    except (ValueError, TypeError): return False
+def _now(): return datetime.now(UTC)
 def create_access_token(user_id, expires_minutes=None):
     exp = _now() + timedelta(minutes=expires_minutes or settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     return jwt.encode({"sub": str(user_id), "type": "access", "exp": exp, "iat": _now()}, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)

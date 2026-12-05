@@ -1,8 +1,11 @@
-from datetime import datetime, timezone
-from app.models import Incident, IncidentEvent, Notification
+from datetime import UTC, datetime
+
 from app.core.broadcast import broadcaster
+from app.models import Incident, IncidentEvent, Notification
 from app.services.common import incident_out
-def _now(): return datetime.now(timezone.utc)
+
+
+def _now(): return datetime.now(UTC)
 def severity_for(status, ssl_days=None):
     if status=="down": return "critical"
     if status=="degraded": return "high"

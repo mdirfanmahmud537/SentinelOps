@@ -26,8 +26,8 @@ try:
     from .config.settings import load_dotenv_if_available, load_settings
 except ImportError:  # pragma: no cover - direct-script execution
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    from collectors.system import SystemCollector  # noqa: E402
-    from config.settings import load_dotenv_if_available, load_settings  # noqa: E402
+    from collectors.system import SystemCollector
+    from config.settings import load_dotenv_if_available, load_settings
 
 logger = logging.getLogger("sentinelops-agent")
 
@@ -41,8 +41,7 @@ def compute_backoff(attempt: int, base: float = BACKOFF_BASE_SECONDS,
 
     attempt 0 → 1s, 1 → 2s, 2 → 4s, … capped at 300s (5 min).
     """
-    if attempt < 0:
-        attempt = 0
+    attempt = max(attempt, 0)
     return min(cap, base * (2 ** attempt))
 
 

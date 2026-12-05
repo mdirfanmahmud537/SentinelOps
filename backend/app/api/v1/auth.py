@@ -1,20 +1,38 @@
-import secrets, logging
-from datetime import datetime, timezone, timedelta
+import logging
+import secrets
+from datetime import UTC, datetime, timedelta
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
-from app.db import get_db
+
 from app.core.config import settings
-from app.core.security import hash_password, verify_password, create_access_token, create_refresh_token
+from app.core.deps import get_current_user
 from app.core.encryption import hash_token
 from app.core.rate_limit import check_rate
-from app.models import User, Workspace, WorkspaceMember, RefreshToken, EmailToken
-from app.schemas import RegisterIn, LoginIn, RefreshIn, ForgotIn, ResetIn, VerifyIn, ChangePwIn, MePatch
+from app.core.security import (
+    create_access_token,
+    create_refresh_token,
+    hash_password,
+    verify_password,
+)
+from app.db import get_db
+from app.models import EmailToken, RefreshToken, User, Workspace, WorkspaceMember
+from app.schemas import (
+    ChangePwIn,
+    ForgotIn,
+    LoginIn,
+    MePatch,
+    RefreshIn,
+    RegisterIn,
+    ResetIn,
+    VerifyIn,
+)
 from app.services.common import user_out, ws_out
 from app.services.mail import send_token_email
-from app.core.deps import get_current_user
+
 log=logging.getLogger(__name__)
 router=APIRouter(prefix="/auth", tags=["auth"])
-def _now(): return datetime.now(timezone.utc)
+def _now(): return datetime.now(UTC)
 def _issue_refresh(db, user):
     tok=create_refresh_token()
     db.add(RefreshToken(user_id=user.id, token_hash=hash_token(tok), expires_at=_now()+timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)))

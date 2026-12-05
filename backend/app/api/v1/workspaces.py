@@ -1,14 +1,18 @@
-import secrets, uuid
-from datetime import datetime, timezone, timedelta
+import secrets
+import uuid
+from datetime import UTC, datetime, timedelta
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+
+from app.core.deps import ROLE_RANK, audit, get_current_user, member_ctx, require_role
 from app.db import get_db
-from app.core.deps import get_current_user, member_ctx, require_role, audit, ROLE_RANK
-from app.models import User, Workspace, WorkspaceMember, Invite
-from app.schemas import WorkspaceIn, InviteIn, MemberRoleIn, iso
+from app.models import Invite, User, Workspace, WorkspaceMember
+from app.schemas import InviteIn, MemberRoleIn, WorkspaceIn, iso
 from app.services.common import ws_out
+
 router=APIRouter(prefix="/workspaces", tags=["workspaces"])
-def _now(): return datetime.now(timezone.utc)
+def _now(): return datetime.now(UTC)
 @router.get("")
 def list_ws(user: User=Depends(get_current_user), db: Session=Depends(get_db)):
     out=[]
@@ -23,23 +27,23 @@ def create_ws(data: WorkspaceIn, user: User=Depends(get_current_user), db: Sessi
     return ws_out(w, "owner")
 @router.get("/{wid}")
 def get_ws(wid: uuid.UUID, ctx=Depends(member_ctx)):
-    user,m,db=ctx; w=db.get(Workspace, wid); return ws_out(w, m.role)
+    _user,m,db=ctx; w=db.get(Workspace, wid); return ws_out(w, m.role)
 @router.patch("/{wid}")
 def patch_ws(wid: uuid.UUID, data: WorkspaceIn, ctx=Depends(require_role("admin"))):
     user,m,db=ctx; w=db.get(Workspace, wid); w.name=data.name; audit(db, wid, user.id, "workspace.update", str(wid), {"name":data.name}); db.commit(); return ws_out(w, m.role)
 @router.delete("/{wid}")
 def delete_ws(wid: uuid.UUID, ctx=Depends(require_role("owner"))):
-    user,m,db=ctx; w=db.get(Workspace, wid); db.delete(w); db.commit(); return {"ok": True}
+    _user,_m,db=ctx; w=db.get(Workspace, wid); db.delete(w); db.commit(); return {"ok": True}
 @router.get("/{wid}/members")
 def members(wid: uuid.UUID, ctx=Depends(member_ctx)):
-    user,m,db=ctx; out=[]
+    _user,_m,db=ctx; out=[]
     for mem in db.query(WorkspaceMember).filter_by(workspace_id=wid).all():
         u=db.get(User, mem.user_id)
         out.append({"user_id":str(mem.user_id),"email":u.email if u else "","full_name":u.full_name if u else "","role":mem.role,"joined_at":iso(mem.joined_at)})
     return out
 @router.post("/{wid}/invites", status_code=201)
 def create_invite(wid: uuid.UUID, data: InviteIn, ctx=Depends(require_role("admin"))):
-    user,m,db=ctx
+    user,_m,db=ctx
     if data.role not in ROLE_RANK: raise HTTPException(400,"Invalid role")
     tok=secrets.token_urlsafe(32)
     inv=Invite(workspace_id=wid, email=data.email, role=data.role, token=tok, expires_at=_now()+timedelta(days=7), created_by=user.id)
@@ -57,7 +61,7 @@ def patch_member(wid: uuid.UUID, user_id: uuid.UUID, data: MemberRoleIn, ctx=Dep
     return {"ok": True}
 @router.delete("/{wid}/members/{user_id}")
 def delete_member(wid: uuid.UUID, user_id: uuid.UUID, ctx=Depends(require_role("admin"))):
-    user,m,db=ctx
+    user,_m,db=ctx
     if str(user_id)==str(user.id):
         owners=db.query(WorkspaceMember).filter_by(workspace_id=wid, role="owner").count()
         if owners<=1: raise HTTPException(400,"Cannot remove sole owner")

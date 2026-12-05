@@ -1,16 +1,20 @@
-import threading, logging
-from datetime import datetime, timezone, timedelta
+import logging
+import threading
+from datetime import UTC, datetime
+
 from apscheduler.schedulers.background import BackgroundScheduler
+
 from app.db import SessionLocal
 from app.models import Service
 from app.monitoring.checker import run_check
+
 log=logging.getLogger(__name__)
 _locks=set(); _lock=threading.Lock()
 scheduler=None
 def check_due_services():
     db=SessionLocal()
     try:
-        now=datetime.now(timezone.utc)
+        now=datetime.now(UTC)
         services=db.query(Service).all()
         for s in services:
             interval=max(s.interval_seconds or 60, 30)
@@ -25,12 +29,12 @@ def check_due_services():
                     svc=sdb.get(Service, s.id)
                     if svc: run_check(sdb, svc)
                 finally: sdb.close()
-            except Exception as e:
-                log.exception("check failed for %s: %s", s.id, e)
+            except Exception:
+                log.exception("check failed for %s", s.id)
             finally:
                 with _lock: _locks.discard(str(s.id))
-    except Exception as e:
-        log.exception("scheduler tick failed: %s", e)
+    except Exception:
+        log.exception("scheduler tick failed")
     finally: db.close()
 def start_scheduler():
     global scheduler

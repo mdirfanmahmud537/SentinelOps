@@ -1,18 +1,21 @@
 import uuid
-from fastapi import Depends, HTTPException, Header
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+
+import jwt
+from fastapi import Depends, Header, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
-from app.db import get_db
-from app.core.security import decode_token
-from app.models import User, WorkspaceMember, Workspace
+
 from app.core.encryption import hash_token
-from app.models import ApiKey
+from app.core.security import decode_token
+from app.db import get_db
+from app.models import ApiKey, User, WorkspaceMember
+
 ROLE_RANK={"viewer":1,"engineer":2,"admin":3,"owner":4}
 bearer=HTTPBearer(auto_error=False)
 def get_current_user(creds: HTTPAuthorizationCredentials=Depends(bearer), db: Session=Depends(get_db)):
     if not creds: raise HTTPException(401,"Not authenticated")
     try: payload=decode_token(creds.credentials)
-    except Exception: raise HTTPException(401,"Invalid token")
+    except jwt.PyJWTError: raise HTTPException(401,"Invalid token")
     if payload.get("type")!="access": raise HTTPException(401,"Invalid token")
     user=db.get(User, uuid.UUID(payload["sub"]))
     if not user: raise HTTPException(401,"User not found")

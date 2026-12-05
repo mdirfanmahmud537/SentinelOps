@@ -1,6 +1,8 @@
 import time
 from collections import defaultdict
+
 from fastapi import HTTPException
+
 _hits = defaultdict(list)
 def check_rate(key, limit, window_seconds):
     now = time.time()
