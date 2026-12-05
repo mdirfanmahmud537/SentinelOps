@@ -1,0 +1,48 @@
+# SentinelOps security scans — non-blocking: findings are reported in the
+# run log / GitHub Security tab but do not fail the build (audit tools flag
+# advisories that may not apply to this codebase; triage them in SECURITY.md).
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * 1" # weekly, Mondays 06:00 UTC
+
+jobs:
+  backend-audit:
+    name: pip-audit (backend + agent + demo)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: pip-audit backend
+        continue-on-error: true
+        run: |
+          python -m pip install --upgrade pip pip-audit
+          if [ -f backend/requirements.txt ]; then pip-audit -r backend/requirements.txt; else echo "backend/requirements.txt not present yet, skipping"; fi
+      - name: pip-audit agent
+        continue-on-error: true
+        run: pip-audit -r agent/requirements.txt
+      - name: pip-audit demo
+        continue-on-error: true
+        run: pip-audit -r demo/requirements.txt
+
+  frontend-audit:
+    name: npm audit (frontend)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: npm audit
+        continue-on-error: true
+        run: |
+          if [ -f frontend/package-lock.json ]; then npm audit --prefix frontend --audit-level=high; else echo "frontend/package-lock.json not present yet, skipping"; fi

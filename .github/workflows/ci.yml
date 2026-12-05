@@ -1,0 +1,75 @@
+# SentinelOps CI — backend (ruff + pytest) and frontend (npm ci + eslint + vitest + build).
+# Runs on push / PR to main. Steps guard on files that exist so the pipeline
+# stays green while the backend/frontend scaffolds are still landing; once
+# they exist, the guards are no-ops and the real checks run.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend:
+    name: Backend (ruff + pytest)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: sentinelops
+          POSTGRES_PASSWORD: sentinelops_test
+          POSTGRES_DB: sentinelops_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://sentinelops:sentinelops_test@localhost:5432/sentinelops_test
+      SECRET_KEY: ci-test-secret-key-not-for-production
+      ENCRYPTION_KEY: ci-test-encryption-key-not-for-production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f backend/requirements.txt ]; then pip install -r backend/requirements.txt; fi
+          pip install ruff pytest
+      - name: Ruff (lint)
+        run: |
+          if [ -d backend/app ]; then ruff check backend/; else echo "backend/app not present yet, skipping ruff"; fi
+      - name: Pytest
+        run: |
+          if [ -d backend/tests ]; then python -m pytest backend/tests/ -q; else echo "backend/tests not present yet, skipping pytest"; fi
+      - name: Agent tests
+        run: |
+          if [ -d agent/tests ]; then pip install -r agent/requirements-dev.txt && python -m pytest agent/tests/ -q; fi
+      - name: Demo service tests
+        run: |
+          if [ -d demo/tests ]; then pip install -r demo/requirements-dev.txt && python -m pytest demo/tests/ -q; fi
+
+  frontend:
+    name: Frontend (eslint + vitest + build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Install frontend dependencies
+        run: |
+          if [ -f frontend/package.json ]; then npm ci --prefix frontend; else echo "frontend/package.json not present yet, skipping"; exit 0; fi
+      - name: ESLint
+        run: npm run lint --prefix frontend
+      - name: Vitest
+        run: npm run test --prefix frontend
+      - name: Build
+        run: npm run build --prefix frontend
