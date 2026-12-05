@@ -1,4 +1,4 @@
 # SentinelOps demo service — dev/test dependencies (pinned)
 -r requirements.txt
 httpx==0.28.1
-pytest==8.3.4
+pytest==9.2.0
