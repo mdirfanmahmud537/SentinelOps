@@ -3,6 +3,7 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -42,13 +43,23 @@ async def lifespan(app):
     except Exception as e:  # noqa: BLE001 - shutdown must not fail on scheduler stop
         logging.getLogger(__name__).warning("scheduler stop failed: %s", e)
 app=FastAPI(title="SentinelOps", version=settings.VERSION, lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=[settings.FRONTEND_URL, "http://localhost:5173"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+# Only allow the localhost dev origin when the configured frontend is itself
+# local; a production deploy should not trust http://localhost:5173.
+_origins=[settings.FRONTEND_URL]
+if "localhost" in settings.FRONTEND_URL or "127.0.0.1" in settings.FRONTEND_URL:
+    _origins.append("http://localhost:5173")
+app.add_middleware(CORSMiddleware, allow_origins=_origins, allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 @app.get("/health")
 def health():
+    db=SessionLocal()
     try:
-        db=SessionLocal(); db.execute(text("SELECT 1")); db.close(); db_ok="ok"
+        db.execute(text("SELECT 1")); db_ok="ok"
     except SQLAlchemyError: db_ok="error"
-    return {"status":"ok","db":db_ok,"version":settings.VERSION}
+    finally: db.close()
+    # 503 when the DB is unreachable so platform health checks actually fail
+    # (previously always 200/"ok", masking a dead database).
+    body={"status":"ok" if db_ok=="ok" else "degraded","db":db_ok,"version":settings.VERSION}
+    return body if db_ok=="ok" else JSONResponse(body, status_code=503)
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(ws_router, prefix="/api/v1")
 app.include_router(invites_router, prefix="/api/v1")

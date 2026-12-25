@@ -1,3 +1,4 @@
+import math
 import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -13,11 +14,19 @@ from app.models import Agent, MetricRecord
 from app.services.common import agent_out
 
 router=APIRouter(prefix="/workspaces/{wid}/agents", tags=["agents"])
+def _clean_str(v, field, max_len=255):
+    if v is None: return None
+    if not isinstance(v, str) or len(v) > max_len:
+        raise HTTPException(400, f"{field} must be a string of at most {max_len} chars")
+    return v
 @router.post("", status_code=201)
 def create_agent(wid: uuid.UUID, data: dict, ctx=Depends(require_role("admin"))):
-    user,_m,db=ctx; name=data.get("name") or "agent"
+    user,_m,db=ctx
+    name=_clean_str(data.get("name"), "name") or "agent"
+    hostname=_clean_str(data.get("hostname"), "hostname")
+    os_info=_clean_str(data.get("os_info"), "os_info")
     key="sk-agent-"+secrets.token_urlsafe(32)
-    a=Agent(workspace_id=wid, name=name, hostname=data.get("hostname"), os_info=data.get("os_info"), api_key_hash=hash_token(key))
+    a=Agent(workspace_id=wid, name=name, hostname=hostname, os_info=os_info, api_key_hash=hash_token(key))
     db.add(a); audit(db, wid, user.id, "agent.create", str(a.id), {"name":name}); db.commit(); db.refresh(a)
     return {"agent": agent_out(a), "api_key": key}
 @router.get("")
@@ -39,7 +48,7 @@ def agent_metrics(wid: uuid.UUID, aid: uuid.UUID, range: str=Query("24h"), ctx=D
     if not a: raise HTTPException(404,"Agent not found")
     days=1 if range=="24h" else 7
     since=datetime.now(UTC)-timedelta(days=days)
-    recs=db.query(MetricRecord).filter(MetricRecord.agent_id==aid, MetricRecord.recorded_at>=since).order_by(MetricRecord.recorded_at).all()
+    recs=db.query(MetricRecord).filter(MetricRecord.agent_id==aid, MetricRecord.recorded_at>=since).order_by(MetricRecord.recorded_at.desc()).limit(10000).all()[::-1]
     by={}
     for r in recs:
         t=r.recorded_at.isoformat().replace("+00:00","Z"); d=by.setdefault(t, {}); d[r.metric]=r.value
@@ -60,18 +69,50 @@ def list_servers(wid: uuid.UUID, ctx=Depends(member_ctx)):
     return out
 
 ingest_router=APIRouter(tags=["agents-ingest"])
-@ingest_router.post("/agents/ingest")
-def ingest(data: dict, x_agent_key: str=Header(None), db: Session=Depends(get_db)):
+def _metric_value(data, field, lo=None, hi=None):
+    val=data.get(field)
+    if val is None: return None
+    # bool is an int subclass; NaN/Infinity would poison aggregates and
+    # break JSON serialisation of dashboard responses.
+    if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(val):
+        raise HTTPException(400, f"{field} must be a finite number")
+    if lo is not None and val < lo: raise HTTPException(400, f"{field} out of range")
+    if hi is not None and val > hi: raise HTTPException(400, f"{field} out of range")
+    return float(val)
+def _ingest(data, x_agent_key, db, wid=None):
+    if not isinstance(data, dict): raise HTTPException(400,"JSON object required")
     if not x_agent_key: raise HTTPException(401,"Missing X-Agent-Key")
     check_agent_rate(x_agent_key)
     a=db.query(Agent).filter_by(api_key_hash=hash_token(x_agent_key)).first()
     if not a: raise HTTPException(401,"Invalid agent key")
-    hostname=data.get("hostname")
+    if wid is not None and str(a.workspace_id)!=str(wid):
+        raise HTTPException(401,"Invalid agent key")
+    hostname=_clean_str(data.get("hostname"), "hostname")
+    os_info=_clean_str(data.get("os_info"), "os_info")
     if hostname and a.hostname and hostname!=a.hostname: raise HTTPException(401,"Hostname mismatch")
-    a.hostname=hostname or a.hostname; a.os_info=data.get("os_info") or a.os_info
+    values=[("cpu", _metric_value(data,"cpu_percent",0,100)),
+            ("memory", _metric_value(data,"memory_percent",0,100)),
+            ("disk", _metric_value(data,"disk_percent",0,100)),
+            ("net_rx", _metric_value(data,"net_rx_bps",0)),
+            ("net_tx", _metric_value(data,"net_tx_bps",0))]
+    uptime=_metric_value(data,"uptime_seconds",0)
+    a.hostname=hostname or a.hostname; a.os_info=os_info or a.os_info
     a.last_heartbeat_at=datetime.now(UTC); a.status="online"
     now=datetime.now(UTC)
-    for metric, val in [("cpu", data.get("cpu_percent")),("memory", data.get("memory_percent")),("disk", data.get("disk_percent")),("net_rx", data.get("net_rx_bps")),("net_tx", data.get("net_tx_bps"))]:
+    extra={"cpu_percent":data.get("cpu_percent"),"memory_percent":data.get("memory_percent"),"disk_percent":data.get("disk_percent"),"net_rx_bps":data.get("net_rx_bps"),"net_tx_bps":data.get("net_tx_bps"),"uptime_seconds":uptime}
+    first=True
+    for metric, val in values:
         if val is not None:
-            db.add(MetricRecord(workspace_id=a.workspace_id, agent_id=a.id, metric=metric, value=float(val), recorded_at=now, extra={"cpu_percent":data.get("cpu_percent"),"memory_percent":data.get("memory_percent"),"disk_percent":data.get("disk_percent"),"net_rx_bps":data.get("net_rx_bps"),"net_tx_bps":data.get("net_tx_bps"),"uptime_seconds":data.get("uptime_seconds")}))
+            # Store the shared `extra` blob once, not duplicated on all
+            # five metric rows of every heartbeat.
+            db.add(MetricRecord(workspace_id=a.workspace_id, agent_id=a.id, metric=metric, value=val, recorded_at=now, extra=extra if first else {}))
+            first=False
     db.commit(); return {"ok": True}
+@ingest_router.post("/agents/ingest")
+def ingest(data: dict, x_agent_key: str=Header(None), db: Session=Depends(get_db)):
+    return _ingest(data, x_agent_key, db)
+# The agent builds this workspace-scoped URL when AGENT_WORKSPACE_ID is set;
+# the route did not exist, so such agents heartbeat into a permanent 404.
+@router.post("/ingest")
+def ingest_scoped(wid: uuid.UUID, data: dict, x_agent_key: str=Header(None), db: Session=Depends(get_db)):
+    return _ingest(data, x_agent_key, db, wid=wid)

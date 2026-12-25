@@ -11,10 +11,16 @@ def send_email(to, subject, body):
         return False
     try:
         msg=EmailMessage(); msg["From"]=settings.SMTP_FROM; msg["To"]=to; msg["Subject"]=subject; msg.set_content(body)
-        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=10) as s:
+        # Port 465 is implicit TLS; STARTTLS on it (or plaintext login) fails.
+        if settings.SMTP_PORT == 465:
+            smtp = smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=10)
+        else:
+            smtp = smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=10)
+        with smtp as s:
             if settings.SMTP_USER:
                 # Never send credentials over a plaintext connection.
-                s.starttls()
+                if settings.SMTP_PORT != 465:
+                    s.starttls()
                 s.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
             s.send_message(msg)
         return True

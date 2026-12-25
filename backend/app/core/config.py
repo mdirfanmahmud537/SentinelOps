@@ -32,6 +32,27 @@ class Settings(BaseSettings):
     TESTING: bool = False
 
     @model_validator(mode="after")
+    def _normalise(self):
+        # Neon/Render hand out postgres:// or postgresql:// URLs; SQLAlchemy
+        # would then look for psycopg2 (not installed). Pin the psycopg3 driver.
+        for prefix in ("postgres://", "postgresql://"):
+            if self.DATABASE_URL.startswith(prefix):
+                self.DATABASE_URL = "postgresql+psycopg://" + self.DATABASE_URL[len(prefix):]
+                break
+        if self.FRONTEND_URL.strip() == "*":
+            raise ValueError("FRONTEND_URL must be a concrete origin, not '*' (CORS + credentials)")
+        if self.ENCRYPTION_KEY:
+            # Fail at startup, not with a 500 on first service/channel create.
+            import base64
+            try:
+                raw = base64.urlsafe_b64decode(self.ENCRYPTION_KEY.encode())
+            except Exception:
+                raw = b""
+            if len(raw) != 32:
+                raise ValueError("ENCRYPTION_KEY must be a Fernet key (urlsafe-base64 of 32 bytes)")
+        return self
+
+    @model_validator(mode="after")
     def _reject_weak_secret(self):
         # Fail closed: never sign JWTs with the shipped placeholder secret
         # outside tests. Local dev must set a real SECRET_KEY in .env

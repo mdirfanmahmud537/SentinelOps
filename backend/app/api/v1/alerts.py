@@ -5,23 +5,32 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from app.core.config import settings
 from app.core.deps import audit, member_ctx, paginate, require_role
 from app.core.encryption import encrypt_dict
-from app.models import AlertRule, Notification, NotificationChannel
-from app.schemas import AlertRuleIn, ChannelIn, iso
+from app.models import AlertRule, Notification, NotificationChannel, Service
+from app.schemas import AlertRuleIn, AlertRulePatch, ChannelIn, iso
 from app.services.common import notif_out, rule_out
 
 router=APIRouter(prefix="/workspaces/{wid}", tags=["alerts"])
+def _validate_rule(db, wid, operator, severity, service_id):
+    if operator is not None and operator not in ("gt","lt","gte","lte","eq"):
+        raise HTTPException(400,"Invalid operator")
+    if severity is not None and severity not in ("low","medium","high","critical"):
+        raise HTTPException(400,"Invalid severity")
+    if service_id is not None and not db.query(Service).filter_by(id=service_id, workspace_id=wid).first():
+        raise HTTPException(400,"service_id must belong to this workspace")
 @router.get("/alert-rules")
 def list_rules(wid: uuid.UUID, ctx=Depends(member_ctx)):
     _user,_m,db=ctx; return [rule_out(r) for r in db.query(AlertRule).filter_by(workspace_id=wid).all()]
 @router.post("/alert-rules", status_code=201)
 def create_rule(wid: uuid.UUID, data: AlertRuleIn, ctx=Depends(require_role("admin"))):
-    user,_m,db=ctx; r=AlertRule(workspace_id=wid, **data.model_dump()); db.add(r); audit(db, wid, user.id, "alert_rule.create", str(r.id)); db.commit(); db.refresh(r); return rule_out(r)
+    user,_m,db=ctx; _validate_rule(db, wid, data.operator, data.severity, data.service_id)
+    r=AlertRule(workspace_id=wid, **data.model_dump()); db.add(r); audit(db, wid, user.id, "alert_rule.create", str(r.id)); db.commit(); db.refresh(r); return rule_out(r)
 @router.patch("/alert-rules/{rid}")
-def patch_rule(wid: uuid.UUID, rid: uuid.UUID, data: dict, ctx=Depends(require_role("admin"))):
+def patch_rule(wid: uuid.UUID, rid: uuid.UUID, data: AlertRulePatch, ctx=Depends(require_role("admin"))):
     _user,_m,db=ctx; r=db.query(AlertRule).filter_by(id=rid, workspace_id=wid).first()
     if not r: raise HTTPException(404,"Rule not found")
-    for k,v in data.items():
-        if k in ("name","metric","operator","threshold","duration_seconds","severity","service_id","enabled","cooldown_seconds"): setattr(r,k,v)
+    upd=data.model_dump(exclude_unset=True)
+    _validate_rule(db, wid, upd.get("operator"), upd.get("severity"), upd.get("service_id"))
+    for k,v in upd.items(): setattr(r,k,v)
     db.commit(); return rule_out(r)
 @router.delete("/alert-rules/{rid}")
 def del_rule(wid: uuid.UUID, rid: uuid.UUID, ctx=Depends(require_role("admin"))):

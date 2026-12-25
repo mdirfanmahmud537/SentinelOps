@@ -8,6 +8,7 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -104,6 +105,8 @@ class Service(Base):
     updated_at=Column(DateTime(timezone=True), default=_now, onupdate=_now)
 class HealthCheck(Base):
     __tablename__="health_checks"
+    __table_args__=(Index("ix_health_checks_service_checked","service_id","checked_at"),
+                    Index("ix_health_checks_workspace_checked","workspace_id","checked_at"))
     id=Column(UUID(as_uuid=True), primary_key=True, default=_uuid)
     service_id=Column(UUID(as_uuid=True), ForeignKey("services.id", ondelete="CASCADE"), nullable=False, index=True)
     workspace_id=Column(UUID(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -116,6 +119,8 @@ class HealthCheck(Base):
     checked_at=Column(DateTime(timezone=True), default=_now, index=True)
 class MetricRecord(Base):
     __tablename__="metric_records"
+    __table_args__=(Index("ix_metric_records_agent_recorded","agent_id","recorded_at"),
+                    Index("ix_metric_records_ws_metric_recorded","workspace_id","metric","recorded_at"))
     id=Column(UUID(as_uuid=True), primary_key=True, default=_uuid)
     workspace_id=Column(UUID(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
     service_id=Column(UUID(as_uuid=True), ForeignKey("services.id", ondelete="CASCADE"), index=True)
@@ -137,6 +142,8 @@ class Agent(Base):
     created_at=Column(DateTime(timezone=True), default=_now)
 class Incident(Base):
     __tablename__="incidents"
+    __table_args__=(Index("ix_incidents_workspace_status","workspace_id","status"),
+                    Index("ix_incidents_service_reason_status","service_id","reason","status"))
     id=Column(UUID(as_uuid=True), primary_key=True, default=_uuid)
     workspace_id=Column(UUID(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
     service_id=Column(UUID(as_uuid=True), ForeignKey("services.id", ondelete="SET NULL"), index=True)
@@ -187,6 +194,7 @@ class AlertRule(Base):
     created_at=Column(DateTime(timezone=True), default=_now)
 class Notification(Base):
     __tablename__="notifications"
+    __table_args__=(Index("ix_notifications_ws_read_created","workspace_id","read","created_at"),)
     id=Column(UUID(as_uuid=True), primary_key=True, default=_uuid)
     workspace_id=Column(UUID(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
     title=Column(String(512), nullable=False)

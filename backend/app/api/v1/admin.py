@@ -42,7 +42,9 @@ def list_keys(wid: uuid.UUID, ctx=Depends(require_role("admin"))):
     _user,_m,db=ctx; return [{"id":str(k.id),"name":k.name,"key_prefix":k.key_prefix,"scopes":k.scopes or [],"created_at":iso(k.created_at)} for k in db.query(ApiKey).filter_by(workspace_id=wid, revoked=False).all()]
 @router.post("/api-keys", status_code=201)
 def create_key(wid: uuid.UUID, data: ApiKeyIn, ctx=Depends(require_role("admin"))):
-    user,_m,db=ctx; raw="sk-"+secrets.token_urlsafe(32)
+    user,_m,db=ctx
+    if not set(data.scopes) <= {"read","write"}: raise HTTPException(400,"Invalid scopes")
+    raw="sk-"+secrets.token_urlsafe(32)
     k=ApiKey(workspace_id=wid, name=data.name, key_hash=hash_token(raw), key_prefix=raw[:8], scopes=data.scopes, created_by=user.id)
     db.add(k); audit(db, wid, user.id, "api_key.create", str(k.id)); db.commit(); db.refresh(k)
     return {"id":str(k.id),"name":k.name,"key":raw}
@@ -74,7 +76,11 @@ def execute_action(wid: uuid.UUID, aid: str, data: RecoveryIn, ctx=Depends(requi
         if not a: raise HTTPException(404,"Agent not found")
         if data.dry_run: result={"would_restart":str(a.id),"agent":a.name}
         else: a.status="offline"; result={"agent":str(a.id),"status":"offline"}
-    ex=RecoveryExecution(workspace_id=wid, action_id=aid, dry_run=data.dry_run, result=result, actor_id=user.id, service_id=data.service_id, agent_id=data.agent_id)
+    # Store only the id the action actually used (the other was stored
+    # unvalidated: cross-workspace reference or FK-violation 500).
+    ex=RecoveryExecution(workspace_id=wid, action_id=aid, dry_run=data.dry_run, result=result, actor_id=user.id,
+                         service_id=data.service_id if aid=="recheck-service" else None,
+                         agent_id=data.agent_id if aid=="restart-agent-collection" else None)
     db.add(ex); audit(db, wid, user.id, "recovery.execute", aid, result); db.commit(); db.refresh(ex)
     return {"execution_id":str(ex.id),"dry_run":data.dry_run,"result":result}
 @router.get("/recovery-actions/executions")

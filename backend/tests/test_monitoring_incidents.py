@@ -15,7 +15,9 @@ class Fail(BaseHTTPRequestHandler):
     def log_message(self,*a): pass
 def _mk_service(client, db, ws1, url, name="svc"):
     from app.models import Service
-    s=Service(workspace_id=uuid.UUID(ws1["id"]), name=name, type="website", url=url, interval_seconds=60)
+    # Local test server = private target: requires the admin allow_private
+    # opt-in now that the checker re-validates the initial URL every check.
+    s=Service(workspace_id=uuid.UUID(ws1["id"]), name=name, type="website", url=url, interval_seconds=60, allow_private=True)
     db.add(s); db.commit(); return s
 def test_check_local_server_ok(client, user1, ws1, db):
     srv=_server(OK); s=_mk_service(client, db, ws1, f"http://127.0.0.1:{srv.server_address[1]}/")

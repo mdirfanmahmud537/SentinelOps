@@ -11,7 +11,9 @@ router=APIRouter(prefix="/workspaces/{wid}", tags=["ai"])
 @router.get("/insights")
 def list_insights(wid: uuid.UUID, service_id: str=Query(None), type: str=Query(None), page: int=1, page_size: int=20, ctx=Depends(member_ctx)):
     _user,_m,db=ctx; q=db.query(AIAnalysis).filter_by(workspace_id=wid)
-    if service_id: q=q.filter_by(service_id=uuid.UUID(service_id))
+    if service_id:
+        try: q=q.filter_by(service_id=uuid.UUID(service_id))
+        except ValueError: raise HTTPException(400,"Invalid service_id")
     if type: q=q.filter_by(type=type)
     q=q.order_by(AIAnalysis.created_at.desc()); r=paginate(q, page, page_size); r["items"]=[analysis_out(a) for a in r["items"]]; return r
 @router.get("/insights/{iid}")

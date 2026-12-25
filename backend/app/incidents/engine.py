@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
 
 from app.core.broadcast import broadcaster
+from app.core.deps import ensure_aware
 from app.models import Incident, IncidentEvent, Notification
 from app.services.common import incident_out
 
@@ -27,7 +28,7 @@ def auto_resolve(db, service):
     opens=db.query(Incident).filter(Incident.service_id==service.id, Incident.status.in_(["detected","acknowledged","investigating"])).all()
     for inc in opens:
         inc.status="resolved"; inc.resolved_at=_now()
-        if inc.detected_at: inc.duration_seconds=int((inc.resolved_at-inc.detected_at).total_seconds())
+        if inc.detected_at: inc.duration_seconds=int((inc.resolved_at-ensure_aware(inc.detected_at)).total_seconds())
         db.add(IncidentEvent(incident_id=inc.id, event_type="recovered", message="Service recovered; incident auto-resolved"))
         broadcaster.publish(service.workspace_id, "incident", incident_out(inc))
     return opens

@@ -36,11 +36,11 @@ def test_ssrf_redirect_rejected(client, user1, ws1, db):
     from app.models import Service
     class H(BaseHTTPRequestHandler):
         def do_GET(self):
-            self.send_response(302); self.send_header("Location","http://127.0.0.1/secret"); self.end_headers()
+            self.send_response(302); self.send_header("Location","http://169.254.169.254/latest/meta-data/"); self.end_headers()
         def log_message(self,*a): pass
     srv=HTTPServer(("127.0.0.1",0), H); port=srv.server_address[1]
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    s=Service(workspace_id=uuid.UUID(ws1["id"]), name="redir", type="website", url=f"http://127.0.0.1:{port}/", interval_seconds=60)
+    s=Service(workspace_id=uuid.UUID(ws1["id"]), name="redir", type="website", url=f"http://127.0.0.1:{port}/", interval_seconds=60, allow_private=True)
     db.add(s); db.commit()
     r=client.post(f"/api/v1/workspaces/{ws1['id']}/services/{s.id}/check", headers=auth_headers(user1["access_token"]))
     assert r.status_code==200, r.text
