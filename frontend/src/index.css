@@ -24,3 +24,10 @@ table th{font-weight:600;padding:6px 8px 6px 0}table td{padding:7px 8px 7px 0;ve
 .page-in{animation:page-in .18s ease}
 ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#334155;border-radius:8px;border:2px solid transparent;background-clip:content-box}::-webkit-scrollbar-track{background:transparent}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+/* Light theme: remap the dark-first palette utilities used across pages. */
+.light .bg-bg{background:#f8fafc}.light .bg-bg2{background:#fff}
+.light .text-ink{color:#0f172a}.light .text-muted{color:#475569}
+.light .border-slate-800{border-color:#e2e8f0}.light .border-slate-700{border-color:#cbd5e1}.light .border-slate-600{border-color:#94a3b8}
+.light .hover\:bg-slate-800:hover{background:#f1f5f9}
+.light .text-emerald-400{color:#047857}.light .text-red-400{color:#b91c1c}.light .text-amber-400{color:#b45309}
+.light .skeleton{background:linear-gradient(90deg,#e2e8f055 25%,#cbd5e166 50%,#e2e8f055 75%);background-size:200% 100%}

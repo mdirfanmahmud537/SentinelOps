@@ -13,7 +13,8 @@ const FEATURES=[
 
 export default function Landing(){
  const {user,loading}=useAuth()
- if(!loading&&user)return <Navigate to="/dashboard" replace/>
+ if(loading)return <div className="min-h-screen bg-bg flex items-center justify-center" role="status" aria-label="Loading"><p className="font-bold tracking-tight">🛰️ SENTINELOPS</p></div>
+ if(user)return <Navigate to="/dashboard" replace/>
  return <div className="min-h-screen bg-bg text-ink">
   <header className="max-w-6xl mx-auto flex items-center justify-between px-4 py-5">
    <p className="font-bold text-lg tracking-tight">🛰️ SENTINELOPS</p>

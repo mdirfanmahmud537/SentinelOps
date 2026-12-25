@@ -1,12 +1,23 @@
-import {useEffect,useRef,useState,useCallback} from 'react'
+import {useEffect,useRef,useState} from 'react'
 import {wsUrl} from '../services/api'
 export interface WsEvent{type:string;payload:Record<string,unknown>;ts?:string}
 export function useWebSocket(workspaceId:string,onEvent?:(e:WsEvent)=>void){
- const [connected,setConnected]=useState(false);const [lastEvent,setLastEvent]=useState<WsEvent|null>(null);const wsRef=useRef<WebSocket|null>(null);const timer=useRef<number|undefined>(undefined);const attempt=useRef(0)
- const connect=useCallback(()=>{if(!workspaceId)return;try{const ws=new WebSocket(wsUrl(workspaceId));wsRef.current=ws
-  ws.onopen=()=>{setConnected(true);attempt.current=0}
-  ws.onmessage=(ev)=>{try{const d=JSON.parse(ev.data) as WsEvent;setLastEvent(d);onEvent?.(d)}catch{/* ignore */}}
-  ws.onclose=()=>{setConnected(false);const delay=Math.min(30000,1000*2**attempt.current);attempt.current++;timer.current=window.setTimeout(connect,delay)}
-  ws.onerror=()=>{try{ws.close()}catch{/* ignore */}}}catch{/* offline: polling fallback */}},[workspaceId])
- useEffect(()=>{connect();return ()=>{window.clearTimeout(timer.current);try{wsRef.current?.close()}catch{/* ignore */}}},[connect])
+ const [connected,setConnected]=useState(false);const [lastEvent,setLastEvent]=useState<WsEvent|null>(null)
+ const cbRef=useRef(onEvent);cbRef.current=onEvent
+ useEffect(()=>{
+  if(!workspaceId){setConnected(false);return}
+  let closed=false;let ws:WebSocket|null=null;let timer:number|undefined;let attempt=0
+  const connect=()=>{if(closed)return;try{ws=new WebSocket(wsUrl(workspaceId))}catch{return}
+   ws.onopen=()=>{if(!closed){setConnected(true);attempt=0}}
+   ws.onmessage=(ev)=>{try{const d=JSON.parse(ev.data) as WsEvent;setLastEvent(d);cbRef.current?.(d)}catch{/* ignore */}}
+   ws.onclose=(ev)=>{setConnected(false)
+    // 1008 = server rejected the token/membership; reconnecting with the
+    // same token would loop forever. Polling fallback covers the gap.
+    if(closed||ev.code===1008)return
+    const delay=Math.min(30000,1000*2**Math.min(attempt,5))+Math.random()*500;attempt++
+    timer=window.setTimeout(connect,delay)}
+   ws.onerror=()=>{try{ws?.close()}catch{/* ignore */}}}
+  connect()
+  return ()=>{closed=true;window.clearTimeout(timer);try{ws?.close()}catch{/* ignore */}}
+ },[workspaceId])
  return {connected,lastEvent}}
