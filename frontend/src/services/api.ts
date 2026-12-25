@@ -1,4 +1,5 @@
-const BASE='/api/v1'
+export const API_ORIGIN=(import.meta.env.VITE_API_URL||'').replace(/\/$/,'')
+const BASE=`${API_ORIGIN}/api/v1`
 export class ApiError extends Error{status:number;constructor(status:number,msg:string){super(msg);this.status=status}}
 export function getAccess():string|null{return localStorage.getItem('sentinelops_access')}
 export function getRefresh():string|null{return localStorage.getItem('sentinelops_refresh')}
@@ -28,4 +29,4 @@ export const del=<T,>(p:string)=>api<T>(p,{method:'DELETE'})
 export async function download(path:string,filename:string){const res=await apiFetch(path);if(!res.ok)throw new ApiError(res.status,'Download failed');const blob=await res.blob();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url)}
 export async function login(email:string,password:string){const d=await post<{access_token:string;refresh_token:string;user:unknown}>('/auth/login',{email,password});setTokens(d.access_token,d.refresh_token);return d}
 export async function register(email:string,password:string,full_name:string){const d=await post<{access_token:string;refresh_token:string;user:unknown;workspace:{id:string;name:string}}>('/auth/register',{email,password,full_name});setTokens(d.access_token,d.refresh_token);if(d.workspace)setWorkspaceId(d.workspace.id);return d}
-export function wsUrl(workspaceId:string):string{const proto=window.location.protocol==='https:'?'wss':'ws';const h=window.location.hostname;const host=(h==='localhost'||h==='127.0.0.1')?`${h}:8000`:window.location.host;return `${proto}://${host}/api/v1/ws?token=${getAccess()||''}&workspace_id=${workspaceId}`}
+export function wsUrl(workspaceId:string):string{if(API_ORIGIN){const u=new URL(API_ORIGIN);const proto=u.protocol==='https:'?'wss':'ws';return `${proto}://${u.host}/api/v1/ws?token=${getAccess()||''}&workspace_id=${workspaceId}`}const proto=window.location.protocol==='https:'?'wss':'ws';const h=window.location.hostname;const host=(h==='localhost'||h==='127.0.0.1')?`${h}:8000`:window.location.host;return `${proto}://${host}/api/v1/ws?token=${getAccess()||''}&workspace_id=${workspaceId}`}
