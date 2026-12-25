@@ -7,6 +7,9 @@ All notable changes to SentinelOps are documented here. The format follows
 
 ### Added
 
+- Command Center empty-state CTAs ("Add website" / "Install agent"),
+  "Services down" shown red only when count > 0, workspace selector no
+  longer truncates the workspace name.
 - Locked API contract (`docs/API_CONTRACT.md`): auth, workspaces, services,
   agents/ingest, dashboard, incidents, alerts, AI insights, analytics,
   status pages, team/audit, settings, API keys, recovery-action allowlist.
