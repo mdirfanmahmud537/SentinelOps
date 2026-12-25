@@ -1,5 +1,6 @@
-import {lazy,Suspense} from 'react'
-import {Routes,Route,Navigate,Outlet} from 'react-router-dom'
+import {lazy,Suspense,useEffect} from 'react'
+import {Routes,Route,Navigate,Outlet,useLocation} from 'react-router-dom'
+import {PageSkeleton} from './components/ui'
 import {Layout} from './components/Layout';import {useAuth} from './context/AuthContext'
 // Route-level code splitting: each page module is its own chunk, loaded on
 // first visit, so the initial bundle no longer ships every page (and the
@@ -36,8 +37,10 @@ const PublicStatus=lazy(()=>import('./pages/Management').then(m=>({default:m.Pub
 const Audit=lazy(()=>import('./pages/Management').then(m=>({default:m.Audit})))
 const Reports=lazy(()=>import('./pages/Management').then(m=>({default:m.Reports})))
 const Settings=lazy(()=>import('./pages/Management').then(m=>({default:m.Settings})))
-function Protected(){const {user,loading}=useAuth();if(loading)return <div className="p-8">Loading…</div>;if(!user)return <Navigate to="/login" replace/>;return <Layout><Outlet/></Layout>}
-export default function App(){return <Suspense fallback={<div className="p-8">Loading…</div>}><Routes>
+function Protected(){const {user,loading}=useAuth();if(loading)return <div className="min-h-screen p-6 max-w-7xl mx-auto"><PageSkeleton/></div>;if(!user)return <Navigate to="/login" replace/>;return <Layout><Outlet/></Layout>}
+const TITLES:Record<string,string>={'/':'SentinelOps — Monitor. Detect. Diagnose. Protect.','/login':'Sign in · SentinelOps','/register':'Create account · SentinelOps','/dashboard':'Command Center · SentinelOps','/health':'System Health · SentinelOps','/websites':'Websites · SentinelOps','/apis':'APIs · SentinelOps','/servers':'Servers · SentinelOps','/network':'Network · SentinelOps','/agents':'Monitoring Agents · SentinelOps','/incidents':'Incidents · SentinelOps','/alerts':'Alerts · SentinelOps','/insights':'AI Insights · SentinelOps','/recovery':'Recovery · SentinelOps','/team':'Team · SentinelOps','/status':'Status Page · SentinelOps','/audit':'Audit Logs · SentinelOps','/settings':'Settings · SentinelOps','/docs':'Documentation · SentinelOps','/api-reference':'API Reference · SentinelOps'}
+function RouteEffects(){const {pathname}=useLocation();useEffect(()=>{window.scrollTo({top:0});document.title=TITLES[pathname]||'SentinelOps'},[pathname]);return null}
+export default function App(){return <><RouteEffects/><Suspense fallback={<div className="min-h-screen p-6 max-w-7xl mx-auto"><PageSkeleton/></div>}><Routes>
  <Route path="/" element={<Landing/>}/><Route path="/login" element={<Login/>}/><Route path="/register" element={<Register/>}/><Route path="/forgot-password" element={<Forgot/>}/><Route path="/reset-password/:token" element={<Reset/>}/><Route path="/invite/:token" element={<Invite/>}/><Route path="/status/:slug" element={<PublicStatus/>}/>
  <Route element={<Protected/>}>
   <Route path="/dashboard" element={<Dashboard/>}/><Route path="/health" element={<Health/>}/>
@@ -51,4 +54,4 @@ export default function App(){return <Suspense fallback={<div className="p-8">Lo
   <Route path="/docs" element={<Docs/>}/><Route path="/api-reference" element={<ApiReference/>}/>
  </Route>
  <Route path="*" element={<div className="min-h-screen flex items-center justify-center p-4"><div className="card p-8 text-center max-w-md"><p className="font-bold mb-2">🛰️ SENTINELOPS</p><h1 className="text-2xl font-bold">404 — Page not found</h1><p className="text-sm text-muted mt-2">This page does not exist or was moved.</p><div className="flex justify-center gap-2 mt-5"><a href="/" className="px-3 py-2 rounded-lg bg-emerald-600 text-white text-sm font-medium">Home</a><a href="/dashboard" className="px-3 py-2 rounded-lg border border-slate-600 text-sm">Command Center</a></div></div></div>}/>
-</Routes></Suspense>}
+</Routes></Suspense></>}

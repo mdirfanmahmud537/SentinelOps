@@ -37,6 +37,7 @@ export default function Landing(){
    <section className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3" aria-label="Features">
     {FEATURES.map(f=>{const Icon=f.icon;return <div key={f.title} className="card p-5"><Icon size={22} className="text-emerald-400"/><h2 className="font-semibold mt-3">{f.title}</h2><p className="text-sm text-muted mt-1">{f.desc}</p></div>})}
    </section>
+   <section className="card p-5 mt-6" aria-label="How it works"><h2 className="font-semibold mb-3">How it works</h2><ol className="grid sm:grid-cols-3 gap-4 text-sm"><li><span className="font-mono text-emerald-400 font-bold">1.</span> <b>Add a website</b><span className="block text-muted mt-0.5">Paste a URL — checks start on your interval, no code needed.</span></li><li><span className="font-mono text-emerald-400 font-bold">2.</span> <b>Install the agent</b><span className="block text-muted mt-0.5">One small Python program reports CPU, memory and disk live.</span></li><li><span className="font-mono text-emerald-400 font-bold">3.</span> <b>Get alerted</b><span className="block text-muted mt-0.5">Incidents open automatically and resolve when service recovers.</span></li></ol></section>
    <section className="card p-5 mt-6 flex flex-wrap items-center gap-3">
     <ShieldCheck size={22} className="text-emerald-400 shrink-0"/>
     <p className="text-sm text-muted flex-1 min-w-64">Built with React + TypeScript, FastAPI, PostgreSQL and WebSockets. Workspace roles, audit log, recovery-action allowlist — no arbitrary shell commands, ever.</p>

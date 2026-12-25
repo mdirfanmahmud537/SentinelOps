@@ -1,9 +1,26 @@
 @tailwind base;@tailwind components;@tailwind utilities;
-body{background:#090B0F;color:#F1F5F9;font-family:Inter,system-ui,sans-serif}
+html{scroll-behavior:smooth}
+body{background:#090B0F;color:#F1F5F9;font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 .light body{background:#f8fafc;color:#0f172a}
-.card{background:#151A23;border:1px solid #1e293b;border-radius:12px}
+::selection{background:#10B98155}
+.card{background:#151A23;border:1px solid #1e293b;border-radius:12px;transition:border-color .15s ease}
 .light .card{background:#fff;border-color:#e2e8f0}
-input,select,textarea{background:transparent;border:1px solid #334155;border-radius:8px;padding:8px 10px;width:100%;color:inherit}
+a .card:hover{border-color:#10B98166}
+input,select,textarea{background:transparent;border:1px solid #334155;border-radius:8px;padding:8px 10px;width:100%;color:inherit;transition:border-color .15s ease,box-shadow .15s ease}
+input[type=checkbox],input[type=radio]{width:auto;accent-color:#10B981}
+input:focus,select:focus,textarea:focus{outline:none;border-color:#10B981;box-shadow:0 0 0 3px #10B98133}
 .light input,.light select,.light textarea{border-color:#cbd5e1}
-button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #10B981;outline-offset:2px}
-@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+select option{background:#151A23;color:#F1F5F9}
+.light select option{background:#fff;color:#0f172a}
+button:focus-visible,a:focus-visible{outline:2px solid #10B981;outline-offset:2px;border-radius:6px}
+kbd{font-family:ui-monospace,monospace;font-size:11px;border:1px solid #334155;border-bottom-width:2px;border-radius:4px;padding:1px 5px;background:#1e293b}
+.light kbd{background:#f1f5f9;border-color:#cbd5e1}
+table th{font-weight:600;padding:6px 8px 6px 0}table td{padding:7px 8px 7px 0;vertical-align:top}
+.skeleton{background:linear-gradient(90deg,#1e293b55 25%,#33415566 50%,#1e293b55 75%);background-size:200% 100%;animation:shimmer 1.4s infinite}
+@keyframes shimmer{to{background-position:-200% 0}}
+@keyframes toast-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.toast-in{animation:toast-in .2s ease}
+@keyframes page-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.page-in{animation:page-in .18s ease}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#334155;border-radius:8px;border:2px solid transparent;background-clip:content-box}::-webkit-scrollbar-track{background:transparent}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}

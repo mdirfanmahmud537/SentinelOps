@@ -5,6 +5,21 @@ All notable changes to SentinelOps are documented here. The format follows
 
 ## [0.1.0] — Unreleased
 
+### Changed
+
+- Modernization pass across every page (2026-12-25): shared UI kit
+  (search inputs with clear/Escape, filter chips, confirm dialogs replacing
+  native `confirm()`, progress bars, status dots, page skeletons, shimmer
+  loading), dismissible toasts, command palette arrow-key navigation plus
+  `/` and `g`-key shortcuts, skip-to-content, per-route page titles,
+  Dashboard getting-started checklist + host CPU/memory/disk bars + refresh,
+  service status filter/sort, incident search + severity filter, alert-rule
+  search + enable switch, search on servers/agents/insights/team/audit/
+  recovery, structured analytics cards instead of raw JSON, API Reference
+  now links the real backend docs (was localhost), health auto-refresh,
+  register password hint, landing "How it works". Fixed checkbox full-width
+  CSS bug. No fake data; design language unchanged.
+
 ### Added
 
 - Public landing page at `/` (feature grid, CTAs, honest free-tier note);
