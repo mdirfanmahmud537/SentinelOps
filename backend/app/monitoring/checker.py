@@ -59,6 +59,8 @@ def _http_check(service):
                 # re-validate redirect target (SSRF) with the service's own flag
                 try: validate_url(loc, bool(getattr(service, "allow_private", False)))
                 except HTTPException as e: err=f"Redirect to blocked URL: {e}"; status_code=None; break
+                if urlparse(loc).hostname != urlparse(current).hostname:
+                    headers={k:v for k,v in headers.items() if k.lower()!="authorization"}
                 current=loc; continue
             break
         except httpx.HTTPError as e:

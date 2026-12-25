@@ -11,6 +11,9 @@ from app.core.deps import member_ctx
 from app.models import HealthCheck, Incident, Service
 
 router=APIRouter(prefix="/workspaces/{wid}", tags=["analytics"])
+def _csv_safe(v):
+    s=str(v)
+    return "'"+s if s[:1] in ("=","+","-","@","\t","\r") else s
 def _parse(s):
     if not s: return None
     try: return datetime.fromisoformat(s)
@@ -52,7 +55,7 @@ def export_csv(wid: uuid.UUID, type: str=Query("uptime"), from_: str=Query(None,
     if type=="incidents":
         w.writerow(["id","title","severity","status","detected_at","resolved_at"])
         for i in db.query(Incident).filter(Incident.workspace_id==wid, Incident.detected_at>=f, Incident.detected_at<=t).all():
-            w.writerow([i.id,i.title,i.severity,i.status,i.detected_at,i.resolved_at])
+            w.writerow([i.id,_csv_safe(i.title),i.severity,i.status,i.detected_at,i.resolved_at])
     elif type=="checks":
         w.writerow(["service_id","status","status_code","response_time_ms","checked_at"])
         for c in db.query(HealthCheck).filter(HealthCheck.workspace_id==wid, HealthCheck.checked_at>=f, HealthCheck.checked_at<=t).all():
@@ -64,7 +67,7 @@ def export_csv(wid: uuid.UUID, type: str=Query("uptime"), from_: str=Query(None,
             by={}
             for c in checks:
                 d=c.checked_at.date().isoformat(); by.setdefault(d,[0,0]); by[d][0]+=1; by[d][1]+= (1 if c.status!="up" else 0)
-            for d,(tot,fail) in sorted(by.items()): w.writerow([s.id,s.name,d,((tot-fail)/tot*100 if tot else ""),tot,fail])
+            for d,(tot,fail) in sorted(by.items()): w.writerow([s.id,_csv_safe(s.name),d,((tot-fail)/tot*100 if tot else ""),tot,fail])
     buf.seek(0)
     return StreamingResponse(iter([buf.getvalue()]), media_type="text/csv", headers={"Content-Disposition":"attachment; filename=export.csv"})
 @router.get("/reports/export.pdf")

@@ -31,6 +31,7 @@ from app.services.common import user_out, ws_out
 from app.services.mail import send_token_email
 
 log=logging.getLogger(__name__)
+_DUMMY_HASH=hash_password("timing-equalisation-dummy")
 router=APIRouter(prefix="/auth", tags=["auth"])
 def _now(): return datetime.now(UTC)
 def _issue_refresh(db, user):
@@ -53,7 +54,9 @@ def register(data: RegisterIn, request: Request, db: Session=Depends(get_db)):
 def login(data: LoginIn, request: Request, db: Session=Depends(get_db)):
     if not settings.TESTING: check_rate(f"auth:login:{request.client.host if request.client else 'x'}", 10, 60)
     u=db.query(User).filter_by(email=data.email).first()
-    if not u or not verify_password(data.password, u.password_hash): raise HTTPException(401, "Invalid credentials")
+    # Always run bcrypt so unknown-email and wrong-password take similar time.
+    ok=verify_password(data.password, u.password_hash if u else _DUMMY_HASH)
+    if not u or not ok: raise HTTPException(401, "Invalid credentials")
     toks=_tokens(db, u); db.commit()
     return {"access_token": toks["access_token"], "refresh_token": toks["refresh_token"], "user": user_out(u)}
 @router.post("/refresh")
@@ -70,7 +73,8 @@ def logout(data: RefreshIn, db: Session=Depends(get_db)):
     if rt: rt.revoked=True; db.commit()
     return {"ok": True}
 @router.post("/forgot-password")
-def forgot(data: ForgotIn, db: Session=Depends(get_db)):
+def forgot(data: ForgotIn, request: Request, db: Session=Depends(get_db)):
+    if not settings.TESTING: check_rate(f"auth:forgot:{request.client.host if request.client else 'x'}", 5, 60)
     u=db.query(User).filter_by(email=data.email).first()
     if u:
         tok=secrets.token_urlsafe(32)
@@ -81,7 +85,9 @@ def forgot(data: ForgotIn, db: Session=Depends(get_db)):
 def reset(data: ResetIn, db: Session=Depends(get_db)):
     et=db.query(EmailToken).filter_by(token_hash=hash_token(data.token), kind="reset", used=False).first()
     if not et or et.expires_at < _now(): raise HTTPException(400, "Invalid or expired token")
-    u=db.get(User, et.user_id); u.password_hash=hash_password(data.new_password); et.used=True; db.commit()
+    u=db.get(User, et.user_id); u.password_hash=hash_password(data.new_password); et.used=True
+    db.query(RefreshToken).filter_by(user_id=u.id, revoked=False).update({"revoked": True})
+    db.commit()
     return {"ok": True}
 @router.post("/verify-email")
 def verify(data: VerifyIn, db: Session=Depends(get_db)):
@@ -106,4 +112,6 @@ def patch_me(data: MePatch, user: User=Depends(get_current_user), db: Session=De
 @router.post("/change-password")
 def change_pw(data: ChangePwIn, user: User=Depends(get_current_user), db: Session=Depends(get_db)):
     if not verify_password(data.current_password, user.password_hash): raise HTTPException(400, "Current password incorrect")
-    user.password_hash=hash_password(data.new_password); db.commit(); return {"ok": True}
+    user.password_hash=hash_password(data.new_password)
+    db.query(RefreshToken).filter_by(user_id=user.id, revoked=False).update({"revoked": True})
+    db.commit(); return {"ok": True}

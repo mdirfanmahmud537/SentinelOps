@@ -1,12 +1,42 @@
+import {lazy,Suspense} from 'react'
 import {Routes,Route,Navigate,Outlet} from 'react-router-dom'
 import {Layout} from './components/Layout';import {useAuth} from './context/AuthContext'
-import {Login,Register,Forgot,Reset,Invite} from './pages/Auth'
-import Dashboard from './pages/Dashboard';import Health from './pages/Health'
-import {Websites,WebsiteDetail,Apis,ApiDetail,Servers,ServerDetail,Network,Agents,Insights,InsightDetail,Performance,UptimePage,Docs,ApiReference} from './pages/SimplePages'
-import {Incidents,IncidentDetail} from './pages/Incidents';import Alerts from './pages/Alerts';import Recovery from './pages/Recovery'
-import {Team,StatusPages,PublicStatus,Audit,Reports,Settings} from './pages/Management'
+// Route-level code splitting: each page module is its own chunk, loaded on
+// first visit, so the initial bundle no longer ships every page (and the
+// recharts chart code pulled in by Dashboard/ServiceViews) up front.
+const Login=lazy(()=>import('./pages/Auth').then(m=>({default:m.Login})))
+const Register=lazy(()=>import('./pages/Auth').then(m=>({default:m.Register})))
+const Forgot=lazy(()=>import('./pages/Auth').then(m=>({default:m.Forgot})))
+const Reset=lazy(()=>import('./pages/Auth').then(m=>({default:m.Reset})))
+const Invite=lazy(()=>import('./pages/Auth').then(m=>({default:m.Invite})))
+const Dashboard=lazy(()=>import('./pages/Dashboard'))
+const Health=lazy(()=>import('./pages/Health'))
+const Websites=lazy(()=>import('./pages/SimplePages').then(m=>({default:m.Websites})))
+const WebsiteDetail=lazy(()=>import('./pages/SimplePages').then(m=>({default:m.WebsiteDetail})))
+const Apis=lazy(()=>import('./pages/SimplePages').then(m=>({default:m.Apis})))
+const ApiDetail=lazy(()=>import('./pages/SimplePages').then(m=>({default:m.ApiDetail})))
+const Servers=lazy(()=>import('./pages/SimplePages').then(m=>({default:m.Servers})))
+const ServerDetail=lazy(()=>import('./pages/SimplePages').then(m=>({default:m.ServerDetail})))
+const Network=lazy(()=>import('./pages/SimplePages').then(m=>({default:m.Network})))
+const Agents=lazy(()=>import('./pages/SimplePages').then(m=>({default:m.Agents})))
+const Insights=lazy(()=>import('./pages/SimplePages').then(m=>({default:m.Insights})))
+const InsightDetail=lazy(()=>import('./pages/SimplePages').then(m=>({default:m.InsightDetail})))
+const Performance=lazy(()=>import('./pages/SimplePages').then(m=>({default:m.Performance})))
+const UptimePage=lazy(()=>import('./pages/SimplePages').then(m=>({default:m.UptimePage})))
+const Docs=lazy(()=>import('./pages/SimplePages').then(m=>({default:m.Docs})))
+const ApiReference=lazy(()=>import('./pages/SimplePages').then(m=>({default:m.ApiReference})))
+const Incidents=lazy(()=>import('./pages/Incidents').then(m=>({default:m.Incidents})))
+const IncidentDetail=lazy(()=>import('./pages/Incidents').then(m=>({default:m.IncidentDetail})))
+const Alerts=lazy(()=>import('./pages/Alerts'))
+const Recovery=lazy(()=>import('./pages/Recovery'))
+const Team=lazy(()=>import('./pages/Management').then(m=>({default:m.Team})))
+const StatusPages=lazy(()=>import('./pages/Management').then(m=>({default:m.StatusPages})))
+const PublicStatus=lazy(()=>import('./pages/Management').then(m=>({default:m.PublicStatus})))
+const Audit=lazy(()=>import('./pages/Management').then(m=>({default:m.Audit})))
+const Reports=lazy(()=>import('./pages/Management').then(m=>({default:m.Reports})))
+const Settings=lazy(()=>import('./pages/Management').then(m=>({default:m.Settings})))
 function Protected(){const {user,loading}=useAuth();if(loading)return <div className="p-8">Loading…</div>;if(!user)return <Navigate to="/login" replace/>;return <Layout><Outlet/></Layout>}
-export default function App(){return <Routes>
+export default function App(){return <Suspense fallback={<div className="p-8">Loading…</div>}><Routes>
  <Route path="/login" element={<Login/>}/><Route path="/register" element={<Register/>}/><Route path="/forgot-password" element={<Forgot/>}/><Route path="/reset-password/:token" element={<Reset/>}/><Route path="/invite/:token" element={<Invite/>}/><Route path="/status/:slug" element={<PublicStatus/>}/>
  <Route element={<Protected/>}>
   <Route path="/" element={<Navigate to="/dashboard" replace/>}/><Route path="/dashboard" element={<Dashboard/>}/><Route path="/health" element={<Health/>}/>
@@ -20,4 +50,4 @@ export default function App(){return <Routes>
   <Route path="/docs" element={<Docs/>}/><Route path="/api-reference" element={<ApiReference/>}/>
  </Route>
  <Route path="*" element={<div className="p-8"><h1 className="text-2xl font-bold">404 — Page not found</h1><a href="/dashboard" className="text-emerald-400 underline">Go to Command Center</a></div>}/>
-</Routes>}
+</Routes></Suspense>}

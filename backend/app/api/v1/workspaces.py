@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.deps import ROLE_RANK, audit, get_current_user, member_ctx, require_role
+from app.core.encryption import hash_token
 from app.db import get_db
 from app.models import Invite, User, Workspace, WorkspaceMember
 from app.schemas import InviteIn, MemberRoleIn, WorkspaceIn, iso
@@ -46,7 +47,7 @@ def create_invite(wid: uuid.UUID, data: InviteIn, ctx=Depends(require_role("admi
     user,_m,db=ctx
     if data.role not in ROLE_RANK: raise HTTPException(400,"Invalid role")
     tok=secrets.token_urlsafe(32)
-    inv=Invite(workspace_id=wid, email=data.email, role=data.role, token=tok, expires_at=_now()+timedelta(days=7), created_by=user.id)
+    inv=Invite(workspace_id=wid, email=data.email, role=data.role, token=hash_token(tok), expires_at=_now()+timedelta(days=7), created_by=user.id)
     db.add(inv); audit(db, wid, user.id, "invite.create", str(inv.id), {"email":data.email,"role":data.role}); db.commit(); db.refresh(inv)
     return {"id":str(inv.id),"email":inv.email,"role":inv.role,"token":tok,"expires_at":iso(inv.expires_at)}
 @router.patch("/{wid}/members/{user_id}")
@@ -57,6 +58,8 @@ def patch_member(wid: uuid.UUID, user_id: uuid.UUID, data: MemberRoleIn, ctx=Dep
     if m.role=="admin" and data.role=="owner": raise HTTPException(403,"Admin cannot grant owner")
     target=db.query(WorkspaceMember).filter_by(workspace_id=wid, user_id=user_id).first()
     if not target: raise HTTPException(404,"Member not found")
+    if target.role=="owner" and m.role!="owner": raise HTTPException(403,"Only owner can change an owner's role")
+    if target.role=="owner" and data.role!="owner" and db.query(WorkspaceMember).filter_by(workspace_id=wid, role="owner").count()<=1: raise HTTPException(400,"Cannot demote sole owner")
     target.role=data.role; audit(db, wid, user.id, "member.role_change", str(user_id), {"role":data.role}); db.commit()
     return {"ok": True}
 @router.delete("/{wid}/members/{user_id}")
@@ -67,19 +70,22 @@ def delete_member(wid: uuid.UUID, user_id: uuid.UUID, ctx=Depends(require_role("
         if owners<=1: raise HTTPException(400,"Cannot remove sole owner")
     target=db.query(WorkspaceMember).filter_by(workspace_id=wid, user_id=user_id).first()
     if not target: raise HTTPException(404,"Member not found")
+    if target.role=="owner" and _m.role!="owner": raise HTTPException(403,"Only owner can remove an owner")
+    if target.role=="owner" and db.query(WorkspaceMember).filter_by(workspace_id=wid, role="owner").count()<=1: raise HTTPException(400,"Cannot remove sole owner")
     db.delete(target); audit(db, wid, user.id, "member.remove", str(user_id)); db.commit(); return {"ok": True}
 
 invites_router=APIRouter(tags=["invites"])
 @invites_router.get("/invites/{token}")
 def get_invite(token: str, db: Session=Depends(get_db)):
-    inv=db.query(Invite).filter_by(token=token, used=False).first()
+    inv=db.query(Invite).filter_by(token=hash_token(token), used=False).first()
     if not inv or inv.expires_at < _now(): raise HTTPException(404,"Invite not found or expired")
     w=db.get(Workspace, inv.workspace_id)
     return {"email":inv.email,"workspace_name":w.name if w else "","role":inv.role,"expires_at":iso(inv.expires_at)}
 @invites_router.post("/invites/{token}/accept")
 def accept_invite(token: str, user: User=Depends(get_current_user), db: Session=Depends(get_db)):
-    inv=db.query(Invite).filter_by(token=token, used=False).first()
+    inv=db.query(Invite).filter_by(token=hash_token(token), used=False).first()
     if not inv or inv.expires_at < _now(): raise HTTPException(404,"Invite not found or expired")
+    if inv.email.lower() != user.email.lower(): raise HTTPException(403,"Invite was issued to a different email")
     if db.query(WorkspaceMember).filter_by(workspace_id=inv.workspace_id, user_id=user.id).first(): raise HTTPException(400,"Already a member")
     db.add(WorkspaceMember(workspace_id=inv.workspace_id, user_id=user.id, role=inv.role)); inv.used=True; db.commit()
     return {"ok": True, "workspace_id": str(inv.workspace_id)}

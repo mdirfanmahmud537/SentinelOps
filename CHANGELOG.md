@@ -39,3 +39,9 @@ All notable changes to SentinelOps are documented here. The format follows
 - Docker images have not been built on the Linux build VM (no Docker there).
 - Public email signup needs SMTP; Google-style OAuth is not in v0.1.0.
 - The agent inside Docker reports container metrics, not host metrics.
+
+## 2026-12-25 — Security & dependency finish round (local, not yet pushed)
+- Backend: pip-audit 65 vulns/7 pkgs → 1 (Pillow, no fix upstream). FastAPI 0.115.6→0.168.4, PyJWT, python-multipart, cryptography, fpdf2, pytest upgraded. Tests 19/19.
+- Security fixes: owner demote/remove protection, mass-assignment whitelists, cross-workspace status-page/maintenance scoping, service PATCH write-method checks, invite tokens hashed + email match, login timing, forgot-password rate limit, refresh-token revocation on password change, SSRF metadata IPv6 + Authorization strip on cross-host redirect, SMTP no plaintext fallback, CSV formula-injection sanitisation, fail-closed SECRET_KEY.
+- Frontend: all deps to latest patched in-major (vite 7.3.8, react-router-dom 6.30.6, vitest 3.2.7); npm audit endpoint blocked in this environment — run on PC for count. Code-splitting: initial JS 695→238 kB (gzip 199→78). Vitest 13/13, build pass.
+- Added DEPLOY_PLAN.md (free tier: Cloudflare Pages + Render + Neon, $0).

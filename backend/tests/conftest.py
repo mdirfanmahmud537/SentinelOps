@@ -14,7 +14,7 @@ if "DATABASE_URL" not in os.environ:
     os.environ["DATABASE_URL"] = (
         "postgresql+psycopg://sentinelops:" + _dbpass + "@localhost:5432/sentinelops_test"
     )
-os.environ.setdefault("SECRET_KEY", "test-secret")
+os.environ.setdefault("SECRET_KEY", "test-secret-key-at-least-32-chars-long")
 os.environ.setdefault("ENCRYPTION_KEY", "")
 os.environ["TESTING"] = "true"
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

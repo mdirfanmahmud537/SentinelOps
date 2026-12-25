@@ -21,7 +21,7 @@ def patch_rule(wid: uuid.UUID, rid: uuid.UUID, data: dict, ctx=Depends(require_r
     _user,_m,db=ctx; r=db.query(AlertRule).filter_by(id=rid, workspace_id=wid).first()
     if not r: raise HTTPException(404,"Rule not found")
     for k,v in data.items():
-        if hasattr(r,k): setattr(r,k,v)
+        if k in ("name","metric","operator","threshold","duration_seconds","severity","service_id","enabled","cooldown_seconds"): setattr(r,k,v)
     db.commit(); return rule_out(r)
 @router.delete("/alert-rules/{rid}")
 def del_rule(wid: uuid.UUID, rid: uuid.UUID, ctx=Depends(require_role("admin"))):

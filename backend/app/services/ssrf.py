@@ -5,12 +5,12 @@ from urllib.parse import urlparse
 from fastapi import HTTPException
 
 # Cloud metadata endpoint: never reachable, even for explicitly-allowed private targets.
-METADATA_IP = "169.254.169.254"
+METADATA_IPS = {"169.254.169.254", "fd00:ec2::254"}
 
 def _check_ip(ip_str, allow_private=False):
     try: ip=ipaddress.ip_address(ip_str)
     except ValueError: raise HTTPException(400, f"Invalid IP: {ip_str}")
-    if str(ip) == METADATA_IP:
+    if str(ip) in METADATA_IPS:
         raise HTTPException(400, "Metadata IP blocked")
     if allow_private:
         return ip

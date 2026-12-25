@@ -55,6 +55,13 @@ def patch_service(wid: uuid.UUID, sid: uuid.UUID, data: ServicePatch, ctx=Depend
     if upd.get("allow_private") is True and m.role not in ("admin","owner"):
         raise HTTPException(403,"allow_private requires admin+")
     eff_private = upd.get("allow_private", s.allow_private)
+    eff_method = (upd.get("method") or s.method or "GET").upper()
+    if eff_method not in ("GET","HEAD","POST","PUT","PATCH","DELETE"): raise HTTPException(400,"Invalid method")
+    if eff_method in ("POST","PUT","PATCH","DELETE"):
+        if (upd.get("type") or s.type)!="api": raise HTTPException(400,"Write methods only for api services")
+        if not upd.get("allow_write_methods", s.allow_write_methods): raise HTTPException(400,"allow_write_methods=true required for destructive methods")
+        if m.role not in ("admin","owner"): raise HTTPException(403,"Destructive methods require admin+")
+    if "method" in upd and upd["method"]: upd["method"]=eff_method
     if upd.get("url"): validate_url(upd["url"], bool(eff_private))
     if upd.get("host"): validate_host(upd["host"], bool(eff_private))
     if "headers" in upd: s.headers_enc=encrypt_dict(upd.pop("headers"))

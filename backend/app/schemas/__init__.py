@@ -10,7 +10,7 @@ def iso(dt):
         return dt.isoformat().replace("+00:00","Z")
     return dt
 class RegisterIn(BaseModel):
-    email: EmailStr; password: str=Field(min_length=8); full_name: str
+    email: EmailStr; password: str=Field(min_length=8, max_length=72); full_name: str
 class LoginIn(BaseModel):
     email: EmailStr; password: str
 class RefreshIn(BaseModel):
@@ -18,11 +18,11 @@ class RefreshIn(BaseModel):
 class ForgotIn(BaseModel):
     email: EmailStr
 class ResetIn(BaseModel):
-    token: str; new_password: str=Field(min_length=8)
+    token: str; new_password: str=Field(min_length=8, max_length=72)
 class VerifyIn(BaseModel):
     token: str
 class ChangePwIn(BaseModel):
-    current_password: str; new_password: str=Field(min_length=8)
+    current_password: str; new_password: str=Field(min_length=8, max_length=72)
 class MePatch(BaseModel):
     full_name: str | None=None; timezone: str | None=None; language: str | None=None
 class WorkspaceIn(BaseModel):

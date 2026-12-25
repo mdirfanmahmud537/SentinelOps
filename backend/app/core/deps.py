@@ -17,7 +17,9 @@ def get_current_user(creds: HTTPAuthorizationCredentials=Depends(bearer), db: Se
     try: payload=decode_token(creds.credentials)
     except jwt.PyJWTError: raise HTTPException(401,"Invalid token")
     if payload.get("type")!="access": raise HTTPException(401,"Invalid token")
-    user=db.get(User, uuid.UUID(payload["sub"]))
+    try: uid=uuid.UUID(str(payload.get("sub","")))
+    except ValueError: raise HTTPException(401,"Invalid token")
+    user=db.get(User, uid)
     if not user: raise HTTPException(401,"User not found")
     return user
 def get_membership(wid: uuid.UUID, user: User, db: Session):

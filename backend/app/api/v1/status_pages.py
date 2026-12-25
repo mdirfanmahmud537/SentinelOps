@@ -20,6 +20,10 @@ def list_sp(wid: uuid.UUID, ctx=Depends(member_ctx)):
 def create_sp(wid: uuid.UUID, data: StatusPageIn, ctx=Depends(require_role("admin"))):
     user,_m,db=ctx
     if db.query(StatusPage).filter_by(slug=data.slug).first(): raise HTTPException(400,"Slug already exists")
+    for sid in (data.service_ids or []):
+        try: ok=db.query(Service).filter_by(id=uuid.UUID(sid), workspace_id=wid).first()
+        except ValueError: ok=None
+        if not ok: raise HTTPException(400,"service_ids must belong to this workspace")
     s=StatusPage(workspace_id=wid, slug=data.slug, title=data.title, service_ids=data.service_ids); db.add(s); audit(db, wid, user.id, "status_page.create", str(s.id)); db.commit(); db.refresh(s)
     return {"id":str(s.id),"slug":s.slug,"title":s.title,"service_ids":s.service_ids,"created_at":iso(s.created_at)}
 @router.patch("/{pid}")
@@ -27,7 +31,7 @@ def patch_sp(wid: uuid.UUID, pid: uuid.UUID, data: dict, ctx=Depends(require_rol
     _user,_m,db=ctx; s=db.query(StatusPage).filter_by(id=pid, workspace_id=wid).first()
     if not s: raise HTTPException(404,"Status page not found")
     for k,v in data.items():
-        if hasattr(s,k): setattr(s,k,v)
+        if k in ("slug","title","service_ids"): setattr(s,k,v)
     db.commit(); return {"id":str(s.id),"slug":s.slug,"title":s.title,"service_ids":s.service_ids}
 @router.post("/{pid}/maintenance")
 def create_maint(wid: uuid.UUID, pid: uuid.UUID, data: MaintenanceIn, ctx=Depends(require_role("admin"))):
@@ -37,7 +41,7 @@ def create_maint(wid: uuid.UUID, pid: uuid.UUID, data: MaintenanceIn, ctx=Depend
     db.add(mw); db.commit(); db.refresh(mw); return {"id":str(mw.id),"title":mw.title,"message":mw.message,"starts_at":iso(mw.starts_at),"ends_at":iso(mw.ends_at)}
 @router.get("/{pid}/maintenance")
 def list_maint(wid: uuid.UUID, pid: uuid.UUID, ctx=Depends(member_ctx)):
-    _user,_m,db=ctx; return [{"id":str(x.id),"title":x.title,"message":x.message,"starts_at":iso(x.starts_at),"ends_at":iso(x.ends_at)} for x in db.query(MaintenanceWindow).filter_by(status_page_id=pid).all()]
+    _user,_m,db=ctx; return [{"id":str(x.id),"title":x.title,"message":x.message,"starts_at":iso(x.starts_at),"ends_at":iso(x.ends_at)} for x in db.query(MaintenanceWindow).filter_by(status_page_id=pid, workspace_id=wid).all()]
 
 public_router=APIRouter(tags=["public-status"])
 @public_router.get("/public/status/{slug}")
@@ -46,7 +50,7 @@ def public_status(slug: str, db: Session=Depends(get_db)):
     if not sp: raise HTTPException(404,"Status page not found")
     svcs=[]; overall="operational"
     for sid in (sp.service_ids or []):
-        try: s=db.get(Service, uuid.UUID(sid))
+        try: s=db.query(Service).filter_by(id=uuid.UUID(sid), workspace_id=sp.workspace_id).first()
         except Exception as e:  # noqa: BLE001 - one bad service id must not break the public status page
             # Skip service ids that are not valid UUIDs; the page still renders the rest.
             log.debug("skipping invalid service id %s: %s", sid, e)

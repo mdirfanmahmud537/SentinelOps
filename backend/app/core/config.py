@@ -1,9 +1,14 @@
 from functools import lru_cache
 
+from pydantic import ConfigDict, model_validator
 from pydantic_settings import BaseSettings
+
+_WEAK_SECRETS = {"dev-secret-change-me", "CHANGE_ME_GENERATE_WITH_openssl_rand_hex_32"}
 
 
 class Settings(BaseSettings):
+    model_config = ConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
     DATABASE_URL: str = "postgresql+psycopg://sentinelops:password@localhost:5432/sentinelops"
     SECRET_KEY: str = "dev-secret-change-me"
     JWT_ALGORITHM: str = "HS256"
@@ -25,12 +30,25 @@ class Settings(BaseSettings):
     TELEGRAM_BOT_TOKEN: str = ""
     VERSION: str = "0.1.0"
     TESTING: bool = False
-    class Config:
-        env_file = ".env"
-        env_file_encoding = "utf-8"
-        extra = "ignore"
+
+    @model_validator(mode="after")
+    def _reject_weak_secret(self):
+        # Fail closed: never sign JWTs with the shipped placeholder secret
+        # outside tests. Local dev must set a real SECRET_KEY in .env
+        # (see .env.example: openssl rand -hex 32).
+        if not self.TESTING and (self.SECRET_KEY in _WEAK_SECRETS or len(self.SECRET_KEY) < 32):
+            raise ValueError(
+                "SECRET_KEY is unset, a placeholder, or shorter than 32 chars; "
+                "set a strong SECRET_KEY in .env (openssl rand -hex 32)"
+            )
+        if self.JWT_ALGORITHM not in ("HS256", "HS384", "HS512"):
+            raise ValueError("JWT_ALGORITHM must be HS256, HS384, or HS512")
+        return self
+
 
 @lru_cache
 def get_settings():
     return Settings()
+
+
 settings = get_settings()
