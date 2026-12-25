@@ -7,6 +7,17 @@ All notable changes to SentinelOps are documented here. The format follows
 
 ### Added
 
+- Public landing page at `/` (feature grid, CTAs, honest free-tier note);
+  signed-in users go straight to the Command Center. Page metadata
+  (description, Open Graph, theme-color, SVG favicon). Auth polish:
+  autocomplete, show-password, submitting states with cold-start hint,
+  Invite effect fix, Forgot-password error handling. Sidebar GitHub link
+  now points to this repo. Dashboard chart Y axis labelled `ms` with an
+  updated-at time. Styled 404. Audit + spec in `UPDATE_PROMPT.md`.
+- Public deploy (2026-12-25): frontend on Cloudflare Pages
+  (https://sentinelops-e4b.pages.dev), backend on Render free tier,
+  PostgreSQL on Neon — $0. See `DEPLOY_PLAN.md`.
+
 - Command Center empty-state CTAs ("Add website" / "Install agent"),
   "Services down" shown red only when count > 0, workspace selector no
   longer truncates the workspace name.

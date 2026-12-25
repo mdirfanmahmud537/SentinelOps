@@ -6,7 +6,9 @@ SentinelOps watches your services and servers, tells you the moment
 something breaks, and helps you fix it — with real data, honest empty
 states, and no invented numbers.
 
-![Status: v0.1.0 in development](https://img.shields.io/badge/status-v0.1.0%20in%20development-yellow)
+![Status: live demo](https://img.shields.io/badge/status-live%20demo-brightgreen)
+
+**Live demo:** https://sentinelops-e4b.pages.dev — create a free account and add a website to see checks, incidents and alerts working. Hosted on free tiers (Cloudflare Pages + Render + Neon): the backend sleeps after ~15 minutes idle, so the first sign-in can take about a minute while it wakes, and scheduled checks pause while it sleeps. It is a portfolio demo, not a 24/7 production monitor.
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
 ## The problem

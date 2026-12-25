@@ -8,7 +8,7 @@ const NAV:{section:string;items:{to:string;label:string;icon:unknown}[]}[]=[
  {section:'OPERATIONS',items:[{to:'/incidents',label:'Incidents',icon:AlertTriangle},{to:'/alerts',label:'Alerts',icon:Bell},{to:'/insights',label:'AI Insights',icon:Lightbulb},{to:'/recovery',label:'Recovery Actions',icon:RotateCcw}]},
  {section:'ANALYTICS',items:[{to:'/analytics/performance',label:'Performance',icon:BarChart3},{to:'/analytics/uptime',label:'Uptime',icon:Clock},{to:'/analytics/reports',label:'Reports',icon:FileText}]},
  {section:'MANAGEMENT',items:[{to:'/team',label:'Team',icon:Users},{to:'/status',label:'Status Page',icon:Monitor},{to:'/audit',label:'Audit Logs',icon:ScrollText},{to:'/settings',label:'Settings',icon:Settings}]},
- {section:'RESOURCES',items:[{to:'/docs',label:'Documentation',icon:BookOpen},{to:'/api-reference',label:'API Reference',icon:Code},{to:'https://github.com',label:'GitHub',icon:Github}]},
+ {section:'RESOURCES',items:[{to:'/docs',label:'Documentation',icon:BookOpen},{to:'/api-reference',label:'API Reference',icon:Code},{to:'https://github.com/mdirfanmahmud537/SentinelOps',label:'GitHub',icon:Github}]},
 ]
 export const NAV_ITEMS=NAV.flatMap(s=>s.items)
 export function Layout({children}:{children:ReactNode}){

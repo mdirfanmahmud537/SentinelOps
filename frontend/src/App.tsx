@@ -9,6 +9,7 @@ const Register=lazy(()=>import('./pages/Auth').then(m=>({default:m.Register})))
 const Forgot=lazy(()=>import('./pages/Auth').then(m=>({default:m.Forgot})))
 const Reset=lazy(()=>import('./pages/Auth').then(m=>({default:m.Reset})))
 const Invite=lazy(()=>import('./pages/Auth').then(m=>({default:m.Invite})))
+const Landing=lazy(()=>import('./pages/Landing'))
 const Dashboard=lazy(()=>import('./pages/Dashboard'))
 const Health=lazy(()=>import('./pages/Health'))
 const Websites=lazy(()=>import('./pages/SimplePages').then(m=>({default:m.Websites})))
@@ -37,9 +38,9 @@ const Reports=lazy(()=>import('./pages/Management').then(m=>({default:m.Reports}
 const Settings=lazy(()=>import('./pages/Management').then(m=>({default:m.Settings})))
 function Protected(){const {user,loading}=useAuth();if(loading)return <div className="p-8">Loading…</div>;if(!user)return <Navigate to="/login" replace/>;return <Layout><Outlet/></Layout>}
 export default function App(){return <Suspense fallback={<div className="p-8">Loading…</div>}><Routes>
- <Route path="/login" element={<Login/>}/><Route path="/register" element={<Register/>}/><Route path="/forgot-password" element={<Forgot/>}/><Route path="/reset-password/:token" element={<Reset/>}/><Route path="/invite/:token" element={<Invite/>}/><Route path="/status/:slug" element={<PublicStatus/>}/>
+ <Route path="/" element={<Landing/>}/><Route path="/login" element={<Login/>}/><Route path="/register" element={<Register/>}/><Route path="/forgot-password" element={<Forgot/>}/><Route path="/reset-password/:token" element={<Reset/>}/><Route path="/invite/:token" element={<Invite/>}/><Route path="/status/:slug" element={<PublicStatus/>}/>
  <Route element={<Protected/>}>
-  <Route path="/" element={<Navigate to="/dashboard" replace/>}/><Route path="/dashboard" element={<Dashboard/>}/><Route path="/health" element={<Health/>}/>
+  <Route path="/dashboard" element={<Dashboard/>}/><Route path="/health" element={<Health/>}/>
   <Route path="/websites" element={<Websites/>}/><Route path="/websites/:id" element={<WebsiteDetail/>}/>
   <Route path="/apis" element={<Apis/>}/><Route path="/apis/:id" element={<ApiDetail/>}/>
   <Route path="/servers" element={<Servers/>}/><Route path="/servers/:id" element={<ServerDetail/>}/><Route path="/network" element={<Network/>}/><Route path="/agents" element={<Agents/>}/>
@@ -49,5 +50,5 @@ export default function App(){return <Suspense fallback={<div className="p-8">Lo
   <Route path="/team" element={<Team/>}/><Route path="/status" element={<StatusPages/>}/><Route path="/audit" element={<Audit/>}/><Route path="/settings" element={<Settings/>}/>
   <Route path="/docs" element={<Docs/>}/><Route path="/api-reference" element={<ApiReference/>}/>
  </Route>
- <Route path="*" element={<div className="p-8"><h1 className="text-2xl font-bold">404 — Page not found</h1><a href="/dashboard" className="text-emerald-400 underline">Go to Command Center</a></div>}/>
+ <Route path="*" element={<div className="min-h-screen flex items-center justify-center p-4"><div className="card p-8 text-center max-w-md"><p className="font-bold mb-2">🛰️ SENTINELOPS</p><h1 className="text-2xl font-bold">404 — Page not found</h1><p className="text-sm text-muted mt-2">This page does not exist or was moved.</p><div className="flex justify-center gap-2 mt-5"><a href="/" className="px-3 py-2 rounded-lg bg-emerald-600 text-white text-sm font-medium">Home</a><a href="/dashboard" className="px-3 py-2 rounded-lg border border-slate-600 text-sm">Command Center</a></div></div></div>}/>
 </Routes></Suspense>}
