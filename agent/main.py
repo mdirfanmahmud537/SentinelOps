@@ -16,6 +16,7 @@ import logging
 import os
 import sys
 import time
+from urllib.parse import quote, urlparse
 
 import httpx
 
@@ -51,7 +52,9 @@ def ingest_url(api_url: str, workspace_id: str = "") -> str:
     identifies the agent either way (contract: ``X-Agent-Key``, no JWT)."""
     base = api_url.rstrip("/")
     if workspace_id:
-        return f"{base}/api/v1/workspaces/{workspace_id}/agents/ingest"
+        # Quote: an unescaped workspace id containing ../ would retarget
+        # the request (with the agent key header) at another endpoint.
+        return f"{base}/api/v1/workspaces/{quote(str(workspace_id), safe='')}/agents/ingest"
     return f"{base}/api/v1/agents/ingest"
 
 
@@ -98,7 +101,11 @@ def send_heartbeat(client: httpx.Client, url: str, api_key: str, payload: dict) 
 def run_once(settings, client: httpx.Client | None = None) -> bool:
     """Collect once and send once. Returns True on success."""
     collector = SystemCollector()
-    payload = collector.collect()
+    try:
+        payload = collector.collect()
+    except Exception as exc:  # noqa: BLE001 - report, don't traceback, on --once
+        logger.error("Metric collection failed: %s", exc)
+        return False
     if settings.hostname:
         payload["hostname"] = settings.hostname
     own_client = client is None
@@ -124,7 +131,14 @@ def run_loop(settings, client: httpx.Client | None = None) -> None:
     failures = 0
     try:
         while True:
-            payload = collector.collect()
+            try:
+                payload = collector.collect()
+            except Exception as exc:  # noqa: BLE001 - a collector hiccup must not kill the agent
+                delay = compute_backoff(failures)
+                failures += 1
+                logger.warning("Metric collection failed (%s); retrying in %.0fs.", exc, delay)
+                time.sleep(delay)
+                continue
             if settings.hostname:
                 payload["hostname"] = settings.hostname
             ok, min_delay = send_heartbeat_result(
@@ -175,7 +189,7 @@ def main(argv: list[str] | None = None) -> int:
     load_dotenv_if_available()
     settings = load_settings(config_file=args.config)
     if args.interval is not None:
-        settings.interval_seconds = max(1, min(3600, args.interval))
+        settings.interval_seconds = max(6, min(3600, args.interval))
     if not settings.api_key:
         logger.error(
             "AGENT_API_KEY is not set. Create an agent in the dashboard "
@@ -184,6 +198,11 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 2
 
+    _host = urlparse(settings.api_url).hostname or ""
+    if urlparse(settings.api_url).scheme == "http" and _host not in ("localhost", "127.0.0.1", "::1", "backend"):
+        logger.warning(
+            "AGENT_API_URL is plain http:// to a non-local host (%s): the agent "
+            "key will travel unencrypted. Use https://.", _host)
     logger.info(
         "SentinelOps agent starting: api=%s interval=%ss workspace=%s",
         settings.api_url, settings.interval_seconds,

@@ -30,9 +30,12 @@ def _load_config_file(path: str | None) -> dict:
     """Read a JSON config file; missing/unreadable file → {} (not fatal)."""
     candidates = []
     if path:
+        # Explicitly configured file: do not silently fall back to some
+        # other agent-config.json (wrong backend/key) if it is unreadable.
         candidates.append(path)
-    candidates.append(os.path.join(os.path.dirname(__file__), "..", "agent-config.json"))
-    candidates.append("agent-config.json")
+    else:
+        candidates.append(os.path.join(os.path.dirname(__file__), "..", "agent-config.json"))
+        candidates.append("agent-config.json")
     for candidate in candidates:
         try:
             with open(candidate, encoding="utf-8") as fh:
@@ -51,7 +54,7 @@ def _int_env(name: str, file_value: object, default: int, source: dict) -> int:
             return int(raw)  # type: ignore[arg-type]
         except (ValueError, TypeError):
             return default
-    if isinstance(file_value, int):
+    if isinstance(file_value, int) and not isinstance(file_value, bool):
         return file_value
     return default
 
@@ -77,8 +80,9 @@ def load_settings(env: dict | None = None, config_file: str | None = None) -> Ag
         DEFAULT_INTERVAL_SECONDS,
         source,
     )
-    # Guard against absurd intervals; the operator can still pick 1s–1h.
-    interval = max(1, min(3600, interval))
+    # Backend ingest allows 1 request / 5s per agent key, so intervals
+    # below 6s only generate 429s; clamp to 6s–1h.
+    interval = max(6, min(3600, interval))
 
     return AgentSettings(
         api_url=api_url,

@@ -129,10 +129,12 @@ class SystemCollector:
         )
 
         self._prev_time = now
-        self._prev_disk_read = disk_io.read_bytes if disk_io else 0
-        self._prev_disk_write = disk_io.write_bytes if disk_io else 0
-        self._prev_net_rx = net_io.bytes_recv if net_io else 0
-        self._prev_net_tx = net_io.bytes_sent if net_io else 0
+        # Keep None when counters are unavailable: storing 0 made the next
+        # real sample look like an enormous rate spike.
+        self._prev_disk_read = disk_io.read_bytes if disk_io else None
+        self._prev_disk_write = disk_io.write_bytes if disk_io else None
+        self._prev_net_rx = net_io.bytes_recv if net_io else None
+        self._prev_net_tx = net_io.bytes_sent if net_io else None
 
         payload: dict = {
             "hostname": get_hostname(),
@@ -149,7 +151,7 @@ class SystemCollector:
             "disk_write_bps": float(disk_write_bps),
             "net_rx_bps": float(net_rx_bps),
             "net_tx_bps": float(net_tx_bps),
-            "uptime_seconds": int(now - psutil.boot_time()),
+            "uptime_seconds": max(0, int(now - psutil.boot_time())),
         }
 
         load_avg = get_load_avg()
