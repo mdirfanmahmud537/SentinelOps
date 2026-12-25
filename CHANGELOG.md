@@ -74,3 +74,8 @@ All notable changes to SentinelOps are documented here. The format follows
 - Security fixes: owner demote/remove protection, mass-assignment whitelists, cross-workspace status-page/maintenance scoping, service PATCH write-method checks, invite tokens hashed + email match, login timing, forgot-password rate limit, refresh-token revocation on password change, SSRF metadata IPv6 + Authorization strip on cross-host redirect, SMTP no plaintext fallback, CSV formula-injection sanitisation, fail-closed SECRET_KEY.
 - Frontend: all deps to latest patched in-major (vite 7.3.8, react-router-dom 6.30.6, vitest 3.2.7); npm audit endpoint blocked in this environment — run on PC for count. Code-splitting: initial JS 695→238 kB (gzip 199→78). Vitest 13/13, build pass.
 - Added DEPLOY_PLAN.md (free tier: Cloudflare Pages + Render + Neon, $0).
+
+## Bug-fix round — 2026-12-26
+- Agent ingest 429 retry storm fixed: backend sends `Retry-After`, agent honours it with a 6s floor, installer waits 6s after the test heartbeat.
+- Frontend GET requests retry once after 3s on network error / 502-504 (Render free-tier cold start); mutations are never auto-retried.
+- Rate-limit store prunes stale keys (unbounded growth fix).

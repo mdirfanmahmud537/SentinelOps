@@ -55,22 +55,29 @@ def ingest_url(api_url: str, workspace_id: str = "") -> str:
     return f"{base}/api/v1/agents/ingest"
 
 
-def send_heartbeat(client: httpx.Client, url: str, api_key: str, payload: dict) -> bool:
-    """POST one metrics payload. Returns True on HTTP 200, else False.
+def send_heartbeat_result(client: httpx.Client, url: str, api_key: str,
+                          payload: dict) -> tuple[bool, float]:
+    """POST one payload. Returns (ok, min_retry_delay_seconds).
 
-    401/403 (unknown/revoked key) is logged as an error and returns False —
-    retrying will not help until the operator creates a new key, but the
-    agent keeps trying with backoff rather than crashing.
+    On 429 the server's Retry-After (or a 6s floor, just above the
+    backend's 1-per-5s agent limit) is returned so the loop never
+    retry-storms — e.g. right after the installer's --once test send.
     """
     try:
-        response = client.post(
-            url, json=payload, headers={"X-Agent-Key": api_key}
-        )
+        response = client.post(url, json=payload, headers={"X-Agent-Key": api_key})
     except httpx.HTTPError as exc:
         logger.warning("Ingest request failed: %s", exc)
-        return False
+        return False, 0.0
     if response.status_code == 200:
-        return True
+        return True, 0.0
+    if response.status_code == 429:
+        try:
+            retry_after = float(response.headers.get("Retry-After", ""))
+        except ValueError:
+            retry_after = 0.0
+        delay = max(6.0, retry_after)
+        logger.warning("Ingest rate-limited (429); waiting %.0fs.", delay)
+        return False, delay
     if response.status_code in (401, 403):
         logger.error(
             "Ingest rejected (%s): check AGENT_API_KEY — the key may be "
@@ -80,7 +87,12 @@ def send_heartbeat(client: httpx.Client, url: str, api_key: str, payload: dict) 
     else:
         logger.warning("Ingest returned HTTP %s: %s", response.status_code,
                        response.text[:200])
-    return False
+    return False, 0.0
+
+
+def send_heartbeat(client: httpx.Client, url: str, api_key: str, payload: dict) -> bool:
+    """POST one metrics payload. Returns True on HTTP 200, else False."""
+    return send_heartbeat_result(client, url, api_key, payload)[0]
 
 
 def run_once(settings, client: httpx.Client | None = None) -> bool:
@@ -115,7 +127,7 @@ def run_loop(settings, client: httpx.Client | None = None) -> None:
             payload = collector.collect()
             if settings.hostname:
                 payload["hostname"] = settings.hostname
-            ok = send_heartbeat(
+            ok, min_delay = send_heartbeat_result(
                 client, ingest_url(settings.api_url, settings.workspace_id),
                 settings.api_key, payload,
             )
@@ -130,7 +142,7 @@ def run_loop(settings, client: httpx.Client | None = None) -> None:
                 )
                 time.sleep(settings.interval_seconds)
             else:
-                delay = compute_backoff(failures)
+                delay = max(compute_backoff(failures), min_delay)
                 failures += 1
                 logger.warning(
                     "Ingest failed (%d in a row); retrying in %.0fs.",

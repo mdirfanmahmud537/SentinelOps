@@ -7,7 +7,7 @@ and the tests assert the agent's behaviour at each step.
 import httpx
 from collectors.system import collect_metrics
 from config.settings import AgentSettings
-from main import BACKOFF_MAX_SECONDS, compute_backoff, run_once, send_heartbeat
+from main import BACKOFF_MAX_SECONDS, compute_backoff, run_once, send_heartbeat, send_heartbeat_result
 
 
 def test_backoff_doubles_and_caps_at_five_minutes():
@@ -57,3 +57,13 @@ def test_run_once_success_and_failure():
     bad_client = httpx.Client(
         transport=httpx.MockTransport(lambda r: httpx.Response(401, json={"detail": "no"})))
     assert run_once(settings, client=bad_client) is False
+
+
+def test_429_honours_retry_after_with_six_second_floor():
+    client = httpx.Client(transport=httpx.MockTransport(
+        lambda r: httpx.Response(429, json={"detail": "slow"}, headers={"Retry-After": "3"})))
+    ok, delay = send_heartbeat_result(client, "http://x/ingest", "k", collect_metrics())
+    assert ok is False and delay == 6.0
+    client2 = httpx.Client(transport=httpx.MockTransport(
+        lambda r: httpx.Response(429, json={}, headers={"Retry-After": "30"})))
+    assert send_heartbeat_result(client2, "http://x/ingest", "k", collect_metrics())[1] == 30.0

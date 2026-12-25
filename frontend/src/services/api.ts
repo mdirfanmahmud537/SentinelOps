@@ -17,7 +17,13 @@ export async function refreshAccess():Promise<string|null>{
 export async function apiFetch(path:string,opts:RequestInit={},retried=false):Promise<Response>{
  const headers=new Headers(opts.headers||{});headers.set('Content-Type','application/json')
  const tok=getAccess();if(tok)headers.set('Authorization',`Bearer ${tok}`)
- const res=await fetch(`${BASE}${path}`,{...opts,headers})
+ let res:Response
+ try{res=await fetch(`${BASE}${path}`,{...opts,headers})}catch(e){
+  // Render free-tier cold start can drop the first request; retry GET once.
+  if((opts.method||'GET')!=='GET'||retried)throw e
+  await new Promise(r=>setTimeout(r,3000));return apiFetch(path,opts,true)}
+ if([502,503,504].includes(res.status)&&(opts.method||'GET')==='GET'&&!retried){
+  await new Promise(r=>setTimeout(r,3000));return apiFetch(path,opts,true)}
  if(res.status===401&&!retried){const nt=await refreshAccess();if(nt){return apiFetch(path,opts,true)}clearTokens();if(typeof window!=='undefined'&&!window.location.pathname.startsWith('/login'))window.location.href='/login';throw new ApiError(401,'Unauthorized')}
  return res}
 export async function api<T>(path:string,opts:RequestInit={}):Promise<T>{
