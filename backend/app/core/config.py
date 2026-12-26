@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     TELEGRAM_BOT_TOKEN: str = ""
     VERSION: str = "0.1.0"
     TESTING: bool = False
+    TRUSTED_PROXY_CIDRS: str = ""  # comma CIDRs; empty = trust only private/loopback peers for XFF
 
     @model_validator(mode="after")
     def _normalise(self):

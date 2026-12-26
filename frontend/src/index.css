@@ -3,10 +3,10 @@ html{scroll-behavior:smooth}
 body{background:#090B0F;color:#F1F5F9;font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 .light body{background:#f8fafc;color:#0f172a}
 ::selection{background:#10B98155}
-.card{background:#151A23;border:1px solid #1e293b;border-radius:12px;transition:border-color .15s ease}
+.card{background:#151A23;border:1px solid #1e293b;border-radius:12px;transition:opacity .15s ease,transform .15s ease}
 .light .card{background:#fff;border-color:#e2e8f0}
 a .card:hover{border-color:#10B98166}
-input,select,textarea{background:transparent;border:1px solid #334155;border-radius:8px;padding:8px 10px;width:100%;color:inherit;transition:border-color .15s ease,box-shadow .15s ease}
+input,select,textarea{background:transparent;border:1px solid #334155;border-radius:8px;padding:8px 10px;width:100%;color:inherit;transition:opacity .15s ease}
 input[type=checkbox],input[type=radio]{width:auto;accent-color:#10B981}
 input:focus,select:focus,textarea:focus{outline:none;border-color:#10B981;box-shadow:0 0 0 3px #10B98133}
 .light input,.light select,.light textarea{border-color:#cbd5e1}

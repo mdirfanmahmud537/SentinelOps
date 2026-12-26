@@ -1,3 +1,5 @@
+import asyncio
+import json
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -70,7 +72,15 @@ def timeseries(wid: uuid.UUID, metric: str=Query("response_time"), range: str=Qu
 
 ws_router=APIRouter(tags=["ws"])
 @ws_router.websocket("/ws")
-async def ws_endpoint(websocket: WebSocket, token: str="", workspace_id: str=""):
+async def ws_endpoint(websocket: WebSocket):
+    # Token in first message, never URL (URLs leak into logs/history).
+    await websocket.accept()
+    try:
+        raw=await asyncio.wait_for(websocket.receive_text(), timeout=5)
+        msg=json.loads(raw); token=str(msg.get("token","")); workspace_id=str(msg.get("workspace_id",""))
+        if msg.get("type")!="auth": raise ValueError
+    except Exception:
+        await websocket.close(code=1008); return
     try: payload=decode_token(token)
     except jwt.PyJWTError: await websocket.close(code=1008); return
     if payload.get("type")!="access": await websocket.close(code=1008); return

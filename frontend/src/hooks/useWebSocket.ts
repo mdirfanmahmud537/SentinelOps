@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import {wsUrl} from '../services/api'
+import {wsUrl,getAccess} from '../services/api'
 export interface WsEvent{type:string;payload:Record<string,unknown>;ts?:string}
 export function useWebSocket(workspaceId:string,onEvent?:(e:WsEvent)=>void){
  const [connected,setConnected]=useState(false);const [lastEvent,setLastEvent]=useState<WsEvent|null>(null)
@@ -8,7 +8,7 @@ export function useWebSocket(workspaceId:string,onEvent?:(e:WsEvent)=>void){
   if(!workspaceId){setConnected(false);return}
   let closed=false;let ws:WebSocket|null=null;let timer:number|undefined;let attempt=0
   const connect=()=>{if(closed)return;try{ws=new WebSocket(wsUrl(workspaceId))}catch{return}
-   ws.onopen=()=>{if(!closed){setConnected(true);attempt=0}}
+   ws.onopen=()=>{try{ws?.send(JSON.stringify({type:'auth',token:getAccess()??'',workspace_id:workspaceId}))}catch{/* close handles */} if(!closed){setConnected(true);attempt=0}}
    ws.onmessage=(ev)=>{try{const d=JSON.parse(ev.data) as WsEvent;setLastEvent(d);cbRef.current?.(d)}catch{/* ignore */}}
    ws.onclose=(ev)=>{setConnected(false)
     // 1008 = server rejected the token/membership; reconnecting with the

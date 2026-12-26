@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.deps import ensure_aware, get_current_user
 from app.core.encryption import hash_token
-from app.core.rate_limit import check_rate
+from app.core.rate_limit import check_rate, client_ip
 from app.core.security import (
     create_access_token,
     create_refresh_token,
@@ -41,7 +41,7 @@ def _issue_refresh(db, user):
 def _tokens(db, user):
     return {"access_token": create_access_token(user.id), "refresh_token": _issue_refresh(db, user)}
 def _norm(email): return str(email).strip().lower()
-def _ip(request): return request.client.host if request and request.client else "x"
+def _ip(request): return client_ip(request)
 @router.post("/register", status_code=201)
 def register(data: RegisterIn, request: Request, db: Session=Depends(get_db)):
     if not settings.TESTING: check_rate(f"auth:register:{_ip(request)}", 10, 60)

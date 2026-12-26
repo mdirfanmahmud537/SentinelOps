@@ -3,12 +3,15 @@ import re
 import uuid
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from app.core.deps import audit, ensure_aware, member_ctx, require_role
 from app.db import get_db
-from app.models import Incident, MaintenanceWindow, Service, StatusPage
+from app.core.config import settings
+from app.core.rate_limit import check_rate, client_ip
+from app.models import HealthCheck, Incident, MaintenanceWindow, Service, StatusPage
 from app.schemas import MaintenanceIn, StatusPageIn, iso
 
 log = logging.getLogger(__name__)
@@ -57,10 +60,21 @@ def list_maint(wid: uuid.UUID, pid: uuid.UUID, ctx=Depends(member_ctx)):
 
 public_router=APIRouter(tags=["public-status"])
 @public_router.get("/public/status/{slug}")
-def public_status(slug: str, db: Session=Depends(get_db)):
+def public_status(slug: str, request: Request, db: Session=Depends(get_db)):
+    if not settings.TESTING: check_rate(f"public-status:{client_ip(request)}:{slug}", 60, 60)
     sp=db.query(StatusPage).filter_by(slug=slug).first()
     if not sp: raise HTTPException(404,"Status page not found")
     svcs=[]; overall="operational"
+    _ids=[]
+    for sid in (sp.service_ids or []):
+        try: _ids.append(uuid.UUID(str(sid)))
+        except ValueError: pass
+    from datetime import timedelta as _td
+    _since=datetime.now(UTC)-_td(days=30)
+    _agg={}
+    if _ids:
+        for _sid,_total,_up in db.query(HealthCheck.service_id, func.count(HealthCheck.id), func.sum(case((HealthCheck.status=="up",1),else_=0))).filter(HealthCheck.service_id.in_(_ids), HealthCheck.checked_at>=_since).group_by(HealthCheck.service_id).all():
+            _agg[_sid]=((_up or 0)/_total*100) if _total else None
     for sid in (sp.service_ids or []):
         try: s=db.query(Service).filter_by(id=uuid.UUID(sid), workspace_id=sp.workspace_id).first()
         except Exception as e:  # noqa: BLE001 - one bad service id must not break the public status page
@@ -68,12 +82,7 @@ def public_status(slug: str, db: Session=Depends(get_db)):
             log.debug("skipping invalid service id %s: %s", sid, e)
             continue
         if not s: continue
-        # uptime 30d
-        from datetime import timedelta
-        since=datetime.now(UTC)-timedelta(days=30)
-        from app.models import HealthCheck
-        checks=db.query(HealthCheck).filter(HealthCheck.service_id==s.id, HealthCheck.checked_at>=since).all()
-        up=(sum(1 for c in checks if c.status=="up")/len(checks)*100) if checks else None
+        up=_agg.get(s.id)
         svcs.append({"name":s.name,"status":s.status,"uptime_30d":up})
         if s.status=="down": overall="major_outage"
         elif s.status=="degraded" and overall=="operational": overall="degraded"

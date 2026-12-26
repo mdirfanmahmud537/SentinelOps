@@ -1,4 +1,5 @@
 import hashlib
+import ipaddress
 import math
 import threading
 import time
@@ -61,3 +62,40 @@ def check_agent_rate(key):
             )
         _hits[f"agent:{hashed}"] = [now]
         _hits.move_to_end(f"agent:{hashed}")
+
+def client_ip(request) -> str:
+    """Real client IP without trusting spoofable X-Forwarded-For blindly.
+    XFF is honoured only when the direct peer is a configured trusted proxy
+    (TRUSTED_PROXY_CIDRS) or, by default, a private/loopback address (the
+    platform proxy on Render/containers). A public direct peer's XFF is
+    ignored. Walks the chain right-to-left past trusted hops."""
+    peer = request.client.host if request is not None and getattr(request, "client", None) else ""
+    if not peer:
+        return "unknown"
+    try:
+        peer_ip = ipaddress.ip_address(peer)
+    except ValueError:
+        return peer
+    from app.core.config import settings
+    nets = []
+    for part in (settings.TRUSTED_PROXY_CIDRS or "").split(","):
+        part = part.strip()
+        if part:
+            try: nets.append(ipaddress.ip_network(part, strict=False))
+            except ValueError: pass
+    def trusted(ip):
+        if nets: return any(ip in n for n in nets)
+        # RFC1918/loopback/link-local only (is_private also covers doc ranges)
+        return ip.is_loopback or ip.is_link_local or any(ip in ipaddress.ip_network(c) for c in ('10.0.0.0/8','172.16.0.0/12','192.168.0.0/16','fc00::/7'))
+    if not trusted(peer_ip):
+        return peer
+    xff = request.headers.get("x-forwarded-for", "") if getattr(request, "headers", None) else ""
+    chain = []
+    for part in xff.split(","):
+        part = part.strip()
+        try: chain.append(ipaddress.ip_address(part))
+        except ValueError: return peer  # malformed chain: fall back to peer
+    for ip in reversed(chain):
+        if not trusted(ip):
+            return str(ip)
+    return str(chain[0]) if chain else peer

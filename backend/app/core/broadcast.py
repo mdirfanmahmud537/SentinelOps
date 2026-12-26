@@ -9,7 +9,7 @@ class Broadcaster:
         self.loop = None
     def register_loop(self, loop): self.loop = loop
     async def connect(self, ws, wid):
-        await ws.accept()
+        # socket already accepted by ws_endpoint (first-message auth)
         conns = self.connections.setdefault(str(wid), set())
         if len(conns) >= 100:  # bound sockets per workspace
             await ws.close(code=1013); return False

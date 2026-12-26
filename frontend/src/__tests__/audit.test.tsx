@@ -25,11 +25,11 @@ describe('api auth error handling',()=>{
   setTokens('a','b');localStorage.setItem('sentinelops_workspace','w1');clearTokens()
   expect(localStorage.getItem('sentinelops_workspace')).toBeNull()
  })
- it('wsUrl encodes token and workspace id',()=>{
+ it('wsUrl never puts token in URL',()=>{
   setTokens('a+b/c=','r')
   const u=wsUrl('w 1')
-  expect(u).toContain('token=a%2Bb%2Fc%3D')
-  expect(u).toContain('workspace_id=w%201')
+  expect(u).not.toContain('token=')
+  expect(u).toContain('/api/v1/ws')
  })
  it('GET 502 cold-start retry still allows a later 401 refresh',async()=>{
   setTokens('old','good-refresh')

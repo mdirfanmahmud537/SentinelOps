@@ -70,7 +70,6 @@ export async function download(path:string,filename:string){const res=await apiF
 export async function login(email:string,password:string){const d=await post<{access_token:string;refresh_token:string;user:unknown}>('/auth/login',{email:email.trim(),password});setTokens(d.access_token,d.refresh_token);return d}
 export async function register(email:string,password:string,full_name:string){const d=await post<{access_token:string;refresh_token:string;user:unknown;workspace:{id:string;name:string}}>('/auth/register',{email:email.trim(),password,full_name:full_name.trim()});setTokens(d.access_token,d.refresh_token);if(d.workspace)setWorkspaceId(d.workspace.id);return d}
 export async function copyText(text:string):Promise<boolean>{try{await navigator.clipboard.writeText(text);return true}catch{return false}}
-export function wsUrl(workspaceId:string):string{
- const q=`token=${encodeURIComponent(getAccess()??'')}&workspace_id=${encodeURIComponent(workspaceId)}`
- if(API_ORIGIN){const u=new URL(API_ORIGIN);const proto=u.protocol==='https:'?'wss':'ws';return `${proto}://${u.host}/api/v1/ws?${q}`}
- const proto=window.location.protocol==='https:'?'wss':'ws';const h=window.location.hostname;const host=(h==='localhost'||h==='127.0.0.1')?`${h}:8000`:window.location.host;return `${proto}://${host}/api/v1/ws?${q}`}
+export function wsUrl(_workspaceId?:string):string{
+ if(API_ORIGIN){const u=new URL(API_ORIGIN);const proto=u.protocol==='https:'?'wss':'ws';return `${proto}://${u.host}/api/v1/ws`}
+ const proto=window.location.protocol==='https:'?'wss':'ws';const h=window.location.hostname;const host=(h==='localhost'||h==='127.0.0.1')?`${h}:8000`:window.location.host;return `${proto}://${host}/api/v1/ws`}
