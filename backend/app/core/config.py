@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     SMTP_USER: str = ""
     SMTP_PASSWORD: str = ""
     SMTP_FROM: str = "noreply@example.com"
+    RESEND_API_KEY: str = ""
+    RESEND_FROM: str = "onboarding@resend.dev"
     TELEGRAM_BOT_TOKEN: str = ""
     VERSION: str = "0.1.0"
     TESTING: bool = False
