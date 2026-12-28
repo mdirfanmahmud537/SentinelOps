@@ -17,7 +17,7 @@
     "@fontsource/jetbrains-mono": "5.3.1",
     "@tanstack/react-query": "5.108.9",
     "lucide-react": "0.577.0",
-    "react": "18.3.1",
+    "react": "19.3.1",
     "react-dom": "18.3.1",
     "react-router-dom": "6.30.6",
     "recharts": "2.15.4"
@@ -26,7 +26,7 @@
     "@playwright/test": "1.66.1",
     "@testing-library/jest-dom": "6.9.1",
     "@testing-library/react": "16.3.3",
-    "@types/react": "18.3.33",
+    "@types/react": "19.3.4",
     "@types/react-dom": "18.3.7",
     "@vitejs/plugin-react": "5.2.0",
     "autoprefixer": "10.7.1",
