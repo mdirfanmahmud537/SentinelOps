@@ -10,6 +10,7 @@ const Register=lazy(()=>import('./pages/Auth').then(m=>({default:m.Register})))
 const Forgot=lazy(()=>import('./pages/Auth').then(m=>({default:m.Forgot})))
 const Reset=lazy(()=>import('./pages/Auth').then(m=>({default:m.Reset})))
 const Invite=lazy(()=>import('./pages/Auth').then(m=>({default:m.Invite})))
+const Verify=lazy(()=>import('./pages/Auth').then(m=>({default:m.Verify})))
 const Landing=lazy(()=>import('./pages/Landing'))
 const Dashboard=lazy(()=>import('./pages/Dashboard'))
 const Health=lazy(()=>import('./pages/Health'))
@@ -49,7 +50,7 @@ function Protected(){const {user,loading,authError,refresh}=useAuth();const loc=
 const TITLES:Record<string,string>={'/':'SentinelOps — Monitor. Detect. Diagnose. Protect.','/login':'Sign in · SentinelOps','/register':'Create account · SentinelOps','/dashboard':'Command Center · SentinelOps','/health':'System Health · SentinelOps','/websites':'Websites · SentinelOps','/apis':'APIs · SentinelOps','/servers':'Servers · SentinelOps','/network':'Network · SentinelOps','/agents':'Monitoring Agents · SentinelOps','/incidents':'Incidents · SentinelOps','/alerts':'Alerts · SentinelOps','/insights':'AI Insights · SentinelOps','/recovery':'Recovery · SentinelOps','/team':'Team · SentinelOps','/status':'Status Page · SentinelOps','/audit':'Audit Logs · SentinelOps','/settings':'Settings · SentinelOps','/docs':'Documentation · SentinelOps','/api-reference':'API Reference · SentinelOps','/forgot-password':'Forgot password · SentinelOps','/reset-password':'Reset password · SentinelOps','/invite':'Workspace invite · SentinelOps','/analytics':'Analytics · SentinelOps'}
 function RouteEffects(){const {pathname}=useLocation();useEffect(()=>{window.scrollTo({top:0});document.title=TITLES[pathname]||TITLES['/'+pathname.split('/')[1]]||'SentinelOps'},[pathname]);return null}
 export default function App(){return <><RouteEffects/><ChunkBoundary><Suspense fallback={<div className="min-h-screen p-6 max-w-7xl mx-auto"><PageSkeleton/></div>}><Routes>
- <Route path="/" element={<Landing/>}/><Route path="/login" element={<Login/>}/><Route path="/register" element={<Register/>}/><Route path="/forgot-password" element={<Forgot/>}/><Route path="/reset-password/:token" element={<Reset/>}/><Route path="/invite/:token" element={<Invite/>}/><Route path="/status/:slug" element={<PublicStatus/>}/>
+ <Route path="/" element={<Landing/>}/><Route path="/login" element={<Login/>}/><Route path="/register" element={<Register/>}/><Route path="/forgot-password" element={<Forgot/>}/><Route path="/reset-password" element={<Reset/>}/><Route path="/reset-password/:token" element={<Reset/>}/><Route path="/verify-email" element={<Verify/>}/><Route path="/verify-email/:token" element={<Verify/>}/><Route path="/invite/:token" element={<Invite/>}/><Route path="/status/:slug" element={<PublicStatus/>}/>
  <Route element={<Protected/>}>
   <Route path="/dashboard" element={<Dashboard/>}/><Route path="/health" element={<Health/>}/>
   <Route path="/websites" element={<Websites/>}/><Route path="/websites/:id" element={<WebsiteDetail/>}/>
