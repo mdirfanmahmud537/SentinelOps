@@ -7,7 +7,8 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from sqlalchemy import text
 
 from app.db import SessionLocal, engine
-from app.models import Agent, Service
+from app.models import (Agent, EmailToken, HealthCheck, MetricRecord,
+                        Notification, RefreshToken, Service, Workspace)
 from app.monitoring.checker import run_check
 
 log = logging.getLogger(__name__)
@@ -94,6 +95,52 @@ def check_due_services():
         db.close()
 
 
+def prune_old_data():
+    """Enforce each workspace's retention_days (default 90) on the
+    high-volume tables, and drop expired auth tokens. Audit logs and
+    incidents are kept. Idempotent; safe to run from any instance."""
+    db = SessionLocal()
+    try:
+        now = datetime.now(UTC)
+        total = 0
+        for ws in db.query(Workspace).all():
+            try:
+                days = int((ws.settings_json or {}).get("retention_days", 90))
+            except (TypeError, ValueError):
+                days = 90
+            days = max(1, min(days, 3650))
+            cutoff = now - timedelta(days=days)
+            total += (db.query(HealthCheck)
+                      .filter(HealthCheck.workspace_id == ws.id,
+                              HealthCheck.checked_at < cutoff)
+                      .delete(synchronize_session=False))
+            total += (db.query(MetricRecord)
+                      .filter(MetricRecord.workspace_id == ws.id,
+                              MetricRecord.recorded_at < cutoff)
+                      .delete(synchronize_session=False))
+            total += (db.query(Notification)
+                      .filter(Notification.workspace_id == ws.id,
+                              Notification.read.is_(True),
+                              Notification.created_at < cutoff)
+                      .delete(synchronize_session=False))
+        total += (db.query(RefreshToken)
+                  .filter(RefreshToken.expires_at < now)
+                  .delete(synchronize_session=False))
+        total += (db.query(EmailToken)
+                  .filter(EmailToken.expires_at < now)
+                  .delete(synchronize_session=False))
+        db.commit()
+        if total:
+            log.info("retention prune removed %d row(s)", total)
+        return total
+    except Exception:
+        db.rollback()
+        log.exception("retention prune failed")
+        return 0
+    finally:
+        db.close()
+
+
 def start_scheduler():
     global scheduler
     if scheduler: return scheduler
@@ -101,6 +148,9 @@ def start_scheduler():
     scheduler.add_job(check_due_services, "interval", seconds=15, id="check_due",
                       replace_existing=True, max_instances=1, coalesce=True,
                       misfire_grace_time=30)
+    scheduler.add_job(prune_old_data, "interval", hours=24, id="retention_prune",
+                      replace_existing=True, max_instances=1, coalesce=True,
+                      next_run_time=datetime.now(UTC) + timedelta(minutes=5))
     scheduler.start(); log.info("Scheduler started")
     return scheduler
 

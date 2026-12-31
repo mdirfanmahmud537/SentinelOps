@@ -26,6 +26,13 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 TEST_URL=os.environ["DATABASE_URL"]
+# Safety: this suite drop_all()s its database. Refuse anything that does
+# not look like a throwaway test DB, so a stray prod DATABASE_URL in the
+# environment can never be wiped by running pytest.
+if not (TEST_URL.startswith("sqlite") or "test" in TEST_URL.rsplit("/", 1)[-1]):
+    raise RuntimeError(
+        "Refusing to run tests: DATABASE_URL does not point at a test "
+        "database (name must contain 'test', or use sqlite).")
 engine=create_engine(TEST_URL, pool_pre_ping=True)
 TestingSession=sessionmaker(bind=engine, autoflush=False, autocommit=False)
 @pytest.fixture(scope="session", autouse=True)
@@ -34,8 +41,13 @@ def _tables():
 @pytest.fixture(autouse=True)
 def _clean():
     from sqlalchemy import text
-    with engine.begin() as conn:
-        conn.execute(text("TRUNCATE " + ", ".join(Base.metadata.tables.keys()) + " CASCADE"))
+    if engine.dialect.name == "postgresql":
+        with engine.begin() as conn:
+            conn.execute(text("TRUNCATE " + ", ".join(Base.metadata.tables.keys()) + " CASCADE"))
+    else:  # sqlite etc.: delete child-first
+        with engine.begin() as conn:
+            for table in reversed(Base.metadata.sorted_tables):
+                conn.execute(table.delete())
     yield
 @pytest.fixture()
 def db():

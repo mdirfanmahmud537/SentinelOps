@@ -55,13 +55,13 @@ def list_channels(wid: uuid.UUID, ctx=Depends(require_role("admin"))):
     _user,_m,db=ctx; out=[]
     for c in db.query(NotificationChannel).filter_by(workspace_id=wid).all():
         status=c.status
-        if c.type=="email" and not settings.SMTP_HOST: status="not_configured"
+        if c.type=="email" and not (settings.SMTP_HOST or settings.RESEND_API_KEY): status="not_configured"
         out.append({"id":str(c.id),"type":c.type,"status":status,"created_at":iso(c.created_at)})
     return out
 @router.post("/notification-channels", status_code=201)
 def create_channel(wid: uuid.UUID, data: ChannelIn, ctx=Depends(require_role("admin"))):
     user,_m,db=ctx
     if data.type not in ("email","telegram"): raise HTTPException(400,"Invalid type")
-    c=NotificationChannel(workspace_id=wid, type=data.type, config_enc=encrypt_dict(data.config), status="not_configured" if (data.type=="email" and not settings.SMTP_HOST) else "configured")
+    c=NotificationChannel(workspace_id=wid, type=data.type, config_enc=encrypt_dict(data.config), status="not_configured" if (data.type=="email" and not (settings.SMTP_HOST or settings.RESEND_API_KEY)) else "configured")
     db.add(c); audit(db, wid, user.id, "channel.create", str(c.id), {"type":data.type}); db.commit(); db.refresh(c)
     return {"id":str(c.id),"type":c.type,"status":c.status,"created_at":iso(c.created_at)}

@@ -5,6 +5,23 @@ All notable changes to SentinelOps are documented here. The format follows
 
 ## [0.1.0] — Unreleased
 
+### Fixed (2026-12-31 audit)
+
+- Alert rules now actually dispatch to email (Resend/SMTP) and Telegram
+  notification channels (previously in-app only); delivery is best-effort,
+  capped, and recorded in notification history. Email channel status now
+  counts Resend as configured.
+- Retention enforced: daily prune of health checks, metrics and read
+  notifications older than each workspace's `retention_days` (default 90),
+  plus expired refresh/email tokens.
+- `/docs`, `/redoc` and `/openapi.json` are off unless `ENABLE_API_DOCS=true`.
+- Backend security headers (nosniff, frame-deny, referrer, permissions,
+  HSTS); CORS methods/headers restricted to what the SPA uses.
+- Frontend CSP no longer allows localhost connect-src in production;
+  `X-Frame-Options: DENY` to match `frame-ancestors 'none'`.
+- Test suite refuses to run against a non-test database (it drop_all()s)
+  and can run on SQLite for local checks.
+
 ### Changed
 
 - Modernization pass across every page (2026-12-25): shared UI kit

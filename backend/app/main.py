@@ -42,13 +42,29 @@ async def lifespan(app):
         stop_scheduler()
     except Exception as e:  # noqa: BLE001 - shutdown must not fail on scheduler stop
         logging.getLogger(__name__).warning("scheduler stop failed: %s", e)
-app=FastAPI(title="SentinelOps", version=settings.VERSION, lifespan=lifespan)
+_docs = settings.ENABLE_API_DOCS
+app=FastAPI(title="SentinelOps", version=settings.VERSION, lifespan=lifespan,
+            docs_url="/docs" if _docs else None,
+            redoc_url="/redoc" if _docs else None,
+            openapi_url="/openapi.json" if _docs else None)
 # Only allow the localhost dev origin when the configured frontend is itself
 # local; a production deploy should not trust http://localhost:5173.
 _origins=[settings.FRONTEND_URL]
 if "localhost" in settings.FRONTEND_URL or "127.0.0.1" in settings.FRONTEND_URL:
     _origins.append("http://localhost:5173")
-app.add_middleware(CORSMiddleware, allow_origins=_origins, allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(CORSMiddleware, allow_origins=_origins, allow_credentials=True,
+                   allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+                   allow_headers=["Authorization", "Content-Type", "X-Agent-Key", "X-API-Key"])
+@app.middleware("http")
+async def _security_headers(request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    # HSTS is ignored by browsers over plain HTTP, so it is safe locally too.
+    response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    return response
 @app.get("/health")
 def health():
     db=SessionLocal()

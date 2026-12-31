@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     TELEGRAM_BOT_TOKEN: str = ""
     VERSION: str = "0.1.0"
     TESTING: bool = False
+    # OpenAPI/Swagger UI is off unless explicitly enabled (local dev);
+    # a public deploy should not expose the full API surface at /docs.
+    ENABLE_API_DOCS: bool = False
     TRUSTED_PROXY_CIDRS: str = ""  # comma CIDRs; empty = trust only private/loopback peers for XFF
 
     @model_validator(mode="after")

@@ -46,9 +46,9 @@ SentinelOps is one workspace where you:
   WebSocket; honest zeros/empty states when there is no data yet.
 - **Incidents** — auto-created on failure, auto-resolved on recovery,
   with timeline, comments, assignment, and severity.
-- **Alerts & notifications** — threshold rules (CPU, memory, disk, response
-  time, error rate, downtime, SSL expiry) with cooldowns; in-app, email
-  (SMTP, best-effort), and Telegram channels.
+- **Alerts & notifications** — threshold rules (response time, downtime,
+  SSL expiry) with cooldowns; delivered in-app and, best-effort, to the
+  workspace's email (Resend or SMTP) and Telegram channels.
 - **AI insights** — statistical anomaly detection always available;
   Isolation Forest only with ≥ 50 samples (otherwise `data_sufficient=false`).
 - **Analytics & reports** — MTTD/MTTR, uptime, error rate; CSV and PDF export.
@@ -202,7 +202,8 @@ The locked contract is [docs/API_CONTRACT.md](docs/API_CONTRACT.md) — auth,
 workspaces, services, agents/ingest, dashboard, incidents, alerts, AI,
 analytics, status pages, team/audit, settings, API keys, and the
 recovery-action allowlist. Base URL `http://localhost:8000`, prefix
-`/api/v1`. Live OpenAPI docs (once the backend runs):
+`/api/v1`. Live OpenAPI docs are off by default (a public deploy should
+not expose `/docs`); enable locally with `ENABLE_API_DOCS=true`, then
 `http://localhost:8000/docs`.
 
 ## Testing
@@ -238,9 +239,16 @@ recovery-action allowlist, and how to report a vulnerability.
 
 ## Known limitations
 
-- Email signup/password-reset needs SMTP configured; otherwise reset tokens
-  are written to the backend log (dev only) and Google-style OAuth is not
-  part of v0.1.0.
+- Email signup/password-reset needs Resend or SMTP configured; without
+  either, tokens are only logged in local dev and never sent in production.
+  Google-style OAuth is not part of v0.1.0.
+- Access/refresh tokens are stored in browser `localStorage` (XSS would
+  expose them; the CSP is strict, but httpOnly cookies are the planned fix).
+- SSRF checks validate DNS answers before connecting, but a DNS-rebinding
+  TOCTOU window remains between validation and connect.
+- Data retention: health checks, metrics and read notifications older than
+  each workspace's `retention_days` (default 90) are pruned daily; audit
+  logs and incidents are kept.
 - The agent running inside Docker reports the *container's* metrics, not
   the host's — run it on the host for real host metrics.
 - AI diagnosis requires enough samples; with < 50 samples for a series,
